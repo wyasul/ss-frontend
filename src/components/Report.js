@@ -1834,6 +1834,11 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
                 </div>
               )}
               {renderConditionsTrend(selectedRoute)}
+              {report[selectedRoute].photos.length > 0 && (
+                <div className="photos-slideshow">
+                  {report[selectedRoute].photos.map((photo, k) => renderPhotoTileSimple(photo, k))}
+                </div>
+              )}
               <div className="activity-descriptions-toggle">
                 <button
                   type="button"

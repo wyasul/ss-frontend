@@ -3819,3 +3819,25 @@ body, html {
   flex: 1;
   text-align: left;
 }
+
+/* --- Mobile scroll + overflow fixes --- */
+@media (max-width: 768px) {
+  /* The inner container was the scroller, so the browser URL bar never
+     minimized. Let the body scroll instead. */
+  .app-container {
+    height: auto;
+    min-height: 100dvh;
+    overflow-y: visible;
+  }
+
+  /* Long conditions trends scroll sideways inside their card instead of
+     pushing past the viewport */
+  .conditions-trend {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+}
