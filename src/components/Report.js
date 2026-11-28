@@ -308,14 +308,17 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
     }
   }, [showAdmin]);
 
-  const loadAdminStats = (key) => {
+  const loadAdminStats = (rawKey) => {
+    const key = String(rawKey || '').trim();
+    if (!key) return;
+    setAdminKey(key);
+    localStorage.setItem('ss_admin_key', key); // remember immediately, not only on success
     setAdminError(null);
     setAdminStats(null);
     axios
       .get(`${API_BASE_URL}/api/admin/stats?key=${encodeURIComponent(key)}`)
       .then((res) => {
         setAdminStats(res.data);
-        localStorage.setItem('ss_admin_key', key);
       })
       .catch((err) => {
         setAdminError(err.response?.status === 403 ? 'Wrong admin key.' : 'Could not load stats.');
