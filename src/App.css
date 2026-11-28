@@ -3764,3 +3764,48 @@ body, html {
   color: rgba(255, 255, 255, 0.6);
   font-weight: normal;
 }
+
+/* --- Route rows: the pill wraps star + link, so stars sit inside the card --- */
+.navbar .route-bar {
+  display: flex;
+  align-items: center;
+  position: static;
+  padding: 0;
+  background: rgba(0, 0, 0, 0.4);
+  backdrop-filter: blur(40px) saturate(180%);
+  -webkit-backdrop-filter: blur(40px) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 12px;
+  box-shadow:
+    0 4px 16px rgba(0, 0, 0, 0.3),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.navbar .route-bar:hover {
+  background: rgba(0, 0, 0, 0.5);
+  border-color: rgba(255, 255, 255, 0.15);
+  box-shadow:
+    0 6px 20px rgba(0, 0, 0, 0.4),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  transform: translateY(-1px);
+}
+
+.navbar .route-bar > a,
+.navbar .route-bar > a:hover {
+  background: none !important;
+  border: none !important;
+  box-shadow: none !important;
+  transform: none !important;
+  flex: 1;
+  min-width: 0;
+}
+
+.navbar .route-bar .route-star {
+  margin-left: 10px;
+  padding: 0 4px 0 0;
+}
+
+.navbar .route-bar .more-info-button {
+  margin-right: 8px;
+}
