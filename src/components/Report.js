@@ -323,14 +323,24 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
       .catch((err) => {
         setAdminError(err.response?.status === 403 ? 'Wrong admin key.' : 'Could not load stats.');
       });
-    // Top users straight from Firestore (works if rules allow the owner to read)
-    import('firebase/firestore').then(({ collection, query, orderBy, limit, getDocs }) => {
-      getDocs(query(collection(db, 'users'), orderBy('totalEvents', 'desc'), limit(15)))
+    // All users from Firestore, sorted by usage client-side (an orderBy query
+    // would silently drop users with no counter fields yet)
+    import('firebase/firestore').then(({ collection, getDocs }) => {
+      getDocs(collection(db, 'users'))
         .then((snap) => {
-          setAdminTopUsers(snap.docs.map((d) => {
-            const u = d.data();
-            return { email: u.email || d.id, totalEvents: u.totalEvents || 0, sessionCount: u.sessionCount || 0 };
-          }));
+          const users = snap.docs
+            .map((d) => {
+              const u = d.data();
+              const last = u.lastActive?.toDate?.() || u.lastLogin?.toDate?.() || null;
+              return {
+                email: u.email || d.id,
+                totalEvents: u.totalEvents || 0,
+                sessionCount: u.sessionCount || 0,
+                lastSeen: last ? last.toISOString().slice(0, 10) : '—',
+              };
+            })
+            .sort((a, b) => b.totalEvents - a.totalEvents || b.sessionCount - a.sessionCount);
+          setAdminTopUsers(users);
         })
         .catch(() => setAdminTopUsers(null));
     });
@@ -1217,13 +1227,18 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
                     </tbody>
                   </table>
                 )}
-                <h4>Top users</h4>
+                <h4>Users ({adminTopUsers ? adminTopUsers.length : 0})</h4>
                 {adminTopUsers ? (
                   <table className="admin-table">
-                    <thead><tr><th>Email</th><th>Events</th><th>Sessions</th></tr></thead>
+                    <thead><tr><th>Email</th><th>Events</th><th>Sessions</th><th>Last seen</th></tr></thead>
                     <tbody>
                       {adminTopUsers.map((u) => (
-                        <tr key={u.email}><td>{u.email}</td><td>{u.totalEvents}</td><td>{u.sessionCount}</td></tr>
+                        <tr key={u.email}>
+                          <td>{u.email}</td>
+                          <td>{u.totalEvents}</td>
+                          <td>{u.sessionCount}</td>
+                          <td>{u.lastSeen}</td>
+                        </tr>
                       ))}
                     </tbody>
                   </table>

@@ -36,6 +36,8 @@ export const identifyUser = (uid, email) => {
   if (uid && uid !== currentUid) {
     currentUid = uid;
     recordUsage({
+      // email included so docs created by counters alone still identify the user
+      ...(email ? { email } : {}),
       sessionCount: increment(1),
       lastActive: serverTimestamp(),
     });
