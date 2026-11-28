@@ -301,6 +301,13 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
   const ADMIN_EMAILS = ['wyattsullivan02@gmail.com', 'wyatt.sullivan@synopticdata.com'];
   const isAdmin = ADMIN_EMAILS.includes(String(submitterEmail || '').toLowerCase());
 
+  // Auto-load with the remembered key so the modal doesn't re-prompt every visit
+  useEffect(() => {
+    if (showAdmin && isAdmin && adminKey && !adminStats && !adminError) {
+      loadAdminStats(adminKey);
+    }
+  }, [showAdmin]);
+
   const loadAdminStats = (key) => {
     setAdminError(null);
     setAdminStats(null);
@@ -343,16 +350,19 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
   }, [userUid]);
 
   const toggleStar = (routeName) => {
-    setStarredRoutes((prev) => {
-      const next = prev.includes(routeName)
-        ? prev.filter((r) => r !== routeName)
-        : [...prev, routeName];
-      trackEvent(prev.includes(routeName) ? 'unstar_route' : 'star_route', { place, activity, route: routeName });
-      if (userUid) {
-        setDoc(doc(db, 'users', userUid), { starredRoutes: next }, { merge: true }).catch(() => {});
-      }
-      return next;
-    });
+    const wasStarred = starredRoutes.includes(routeName);
+    const next = wasStarred
+      ? starredRoutes.filter((r) => r !== routeName)
+      : [...starredRoutes, routeName];
+    setStarredRoutes(next);
+    trackEvent(wasStarred ? 'unstar_route' : 'star_route', { place, activity, route: routeName });
+    if (userUid) {
+      setDoc(doc(db, 'users', userUid), { starredRoutes: next }, { merge: true }).catch((e) => {
+        console.warn('[Stars] save failed:', e?.code || e?.message || e);
+      });
+    } else {
+      console.warn('[Stars] not signed in — star not saved');
+    }
   };
 
   const isStarred = (routeName) => starredRoutes.includes(routeName);
@@ -360,26 +370,40 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
   // FLIP: when the navbar list reorders (starring), rows glide to their new
   // spot instead of jumping — measure old vs new positions and animate the delta.
   const navItemRefs = useRef({});
+  const modalItemRefs = useRef({});
   const prevNavRectsRef = useRef({});
+  const lastStarsKeyRef = useRef('');
 
   useLayoutEffect(() => {
+    const starsKey = starredRoutes.join('|');
+    // Only glide on star changes — scrolling or new report data would
+    // otherwise produce spurious position deltas.
+    const shouldAnimate = lastStarsKeyRef.current !== starsKey;
+    lastStarsKeyRef.current = starsKey;
+
     const prev = prevNavRectsRef.current;
     const next = {};
-    for (const [name, el] of Object.entries(navItemRefs.current)) {
-      if (!el || !el.isConnected) continue;
-      const rect = el.getBoundingClientRect();
-      next[name] = rect.top;
-      const oldTop = prev[name];
-      if (oldTop != null) {
-        const dy = oldTop - rect.top;
-        if (Math.abs(dy) > 2 && el.animate) {
-          el.animate(
-            [{ transform: `translateY(${dy}px)` }, { transform: 'none' }],
-            { duration: 380, easing: 'cubic-bezier(0.4, 0, 0.2, 1)' }
-          );
+    const measure = (prefix, map) => {
+      for (const [name, el] of Object.entries(map)) {
+        if (!el || !el.isConnected) continue;
+        const key = prefix + name;
+        const rect = el.getBoundingClientRect();
+        next[key] = rect.top;
+        const oldTop = prev[key];
+        if (oldTop != null && shouldAnimate) {
+          const dy = oldTop - rect.top;
+          if (Math.abs(dy) > 2 && el.animate) {
+            el.animate(
+              [{ transform: `translateY(${dy}px)` }, { transform: 'none' }],
+              { duration: 380, easing: 'cubic-bezier(0.4, 0, 0.2, 1)' }
+            );
+          }
         }
       }
-    }
+    };
+    measure('nav:', navItemRefs.current);
+    measure('sec:', routeRefs.current);
+    measure('modal:', modalItemRefs.current);
     prevNavRectsRef.current = next;
   });
 
@@ -1015,6 +1039,10 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
                       .map((entry) => (
                       <li
                         key={entry.route}
+                        ref={(el) => {
+                          if (el) modalItemRefs.current[entry.route] = el;
+                          else delete modalItemRefs.current[entry.route];
+                        }}
                         className={`all-routes-row${entry.dates.length === 0 ? ' all-routes-row-empty' : ''}`}
                       >
                         <div className="all-routes-name">
