@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useRef, useMemo } from 'react';
+import React, { useEffect, useLayoutEffect, useState, useRef, useMemo } from 'react';
 import axios from 'axios';
 import { FiMaximize2 } from 'react-icons/fi';
 import Map from './Map';
@@ -22,6 +22,9 @@ import fatStacks from '../assets/sounds/fat-stacks.wav';
 import openedMyEyes from '../assets/sounds/opened-my-eyes.wav';
 import haveAPlan from '../assets/sounds/have-a-plan.wav';
 import myMinerals from '../assets/sounds/my-minerals.wav';
+
+// Kill switch for the hover sound easter eggs (clips stay wired for later)
+const ROUTE_SOUNDS_ENABLED = false;
 
 // Per-route hover clips. `match` gets the lowercased route name (big-map names
 // are "Route: Activity", so substring/word-boundary matches cover both).
@@ -354,6 +357,32 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
 
   const isStarred = (routeName) => starredRoutes.includes(routeName);
 
+  // FLIP: when the navbar list reorders (starring), rows glide to their new
+  // spot instead of jumping — measure old vs new positions and animate the delta.
+  const navItemRefs = useRef({});
+  const prevNavRectsRef = useRef({});
+
+  useLayoutEffect(() => {
+    const prev = prevNavRectsRef.current;
+    const next = {};
+    for (const [name, el] of Object.entries(navItemRefs.current)) {
+      if (!el || !el.isConnected) continue;
+      const rect = el.getBoundingClientRect();
+      next[name] = rect.top;
+      const oldTop = prev[name];
+      if (oldTop != null) {
+        const dy = oldTop - rect.top;
+        if (Math.abs(dy) > 2 && el.animate) {
+          el.animate(
+            [{ transform: `translateY(${dy}px)` }, { transform: 'none' }],
+            { duration: 380, easing: 'cubic-bezier(0.4, 0, 0.2, 1)' }
+          );
+        }
+      }
+    }
+    prevNavRectsRef.current = next;
+  });
+
   // Starred routes float to the top; relative order within each group unchanged
   const displayOrder = useMemo(
     () => [
@@ -541,6 +570,7 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
   };
 
   const handleRouteHover = (routeName) => {
+    if (!ROUTE_SOUNDS_ENABLED) return;
     const name = String(routeName).toLowerCase();
     const clip = ROUTE_CLIPS.find((c) => c.match(name));
     if (clip) {
@@ -1636,7 +1666,13 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
                 String(routeName).toLowerCase().includes(routeFilter.trim().toLowerCase())
               )
               .map((routeName, index) => (
-              <li key={routeName}>
+              <li
+                key={routeName}
+                ref={(el) => {
+                  if (el) navItemRefs.current[routeName] = el;
+                  else delete navItemRefs.current[routeName];
+                }}
+              >
                 <div className="route-bar">
                   <button
                     type="button"
