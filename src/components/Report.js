@@ -4,6 +4,8 @@ import { FiMaximize2 } from 'react-icons/fi';
 import Map from './Map';
 import { isMobileDevice } from '../utils';
 import { trackEvent } from '../analytics';
+import { db } from '../firebase';
+import { doc, getDoc, setDoc } from 'firebase/firestore';
 import doIt from '../assets/sounds/do-it.wav';
 import rightOn from '../assets/sounds/right-on.wav';
 import yesScience from '../assets/sounds/yes-science.wav';
@@ -122,13 +124,14 @@ const getTodayLocalYYYYMMDD = () => {
   return `${y}-${m}-${day}`;
 };
 
-const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavbar, submitterEmail, onSelectDate, showLastSkied, setShowLastSkied, showAllRoutes, setShowAllRoutes }) => {
+const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavbar, submitterEmail, onSelectDate, showLastSkied, setShowLastSkied, showAllRoutes, setShowAllRoutes, userUid }) => {
   const [report, setReport] = useState(null);
   const [reportOrder, setReportOrder] = useState([]); // explicit order: most photos first, 10420 last
   const [error, setError] = useState(null);
   const [displayImagesState, setDisplayImagesState] = useState({});
   const [selectedRoute, setSelectedRoute] = useState(null);
   const [routeFilter, setRouteFilter] = useState('');
+  const [starredRoutes, setStarredRoutes] = useState([]);
   const [showMap, setShowMap] = useState({}); // State to track map visibility
   const [showActivityDescriptions, setShowActivityDescriptions] = useState({}); // per-route: show Strava description under each activity
   const [showRateLimitInfo, setShowRateLimitInfo] = useState(false);
@@ -256,6 +259,46 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
   useEffect(() => {
     setRouteFilter('');
   }, [place, activity, date]);
+
+  // Starred routes live on the user's Firestore doc so they follow them
+  // across devices. One flat list of route names across places.
+  useEffect(() => {
+    if (!userUid) return undefined;
+    let cancelled = false;
+    getDoc(doc(db, 'users', userUid))
+      .then((snap) => {
+        const stars = snap.exists() ? snap.data().starredRoutes : null;
+        if (!cancelled && Array.isArray(stars)) setStarredRoutes(stars);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [userUid]);
+
+  const toggleStar = (routeName) => {
+    setStarredRoutes((prev) => {
+      const next = prev.includes(routeName)
+        ? prev.filter((r) => r !== routeName)
+        : [...prev, routeName];
+      trackEvent(prev.includes(routeName) ? 'unstar_route' : 'star_route', { place, activity, route: routeName });
+      if (userUid) {
+        setDoc(doc(db, 'users', userUid), { starredRoutes: next }, { merge: true }).catch(() => {});
+      }
+      return next;
+    });
+  };
+
+  const isStarred = (routeName) => starredRoutes.includes(routeName);
+
+  // Starred routes float to the top; relative order within each group unchanged
+  const displayOrder = useMemo(
+    () => [
+      ...reportOrder.filter((r) => starredRoutes.includes(r)),
+      ...reportOrder.filter((r) => !starredRoutes.includes(r)),
+    ],
+    [reportOrder, starredRoutes]
+  );
 
   // Per-route snow (Open-Meteo via backend). Used in the route panels and the
   // all-routes modal; failures just leave the snow lines off.
@@ -1371,13 +1414,22 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
             </li>
           )}
           {report &&
-            reportOrder
+            displayOrder
               .filter((routeName) =>
                 String(routeName).toLowerCase().includes(routeFilter.trim().toLowerCase())
               )
               .map((routeName, index) => (
               <li key={routeName}>
                 <div className="route-bar">
+                  <button
+                    type="button"
+                    className={`route-star${isStarred(routeName) ? ' route-star-active' : ''}`}
+                    onClick={() => toggleStar(routeName)}
+                    aria-label={isStarred(routeName) ? `Unstar ${routeName}` : `Star ${routeName}`}
+                    title={isStarred(routeName) ? 'Unstar' : 'Pin to top'}
+                  >
+                    {isStarred(routeName) ? '★' : '☆'}
+                  </button>
                   <a
                     href={`#${routeName}`}
                     onMouseEnter={() => handleRouteHover(routeName)}
@@ -1578,7 +1630,7 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
                     </div>
                   </div>
                 )}
-                {reportOrder.map((route, index) => (
+                {displayOrder.map((route, index) => (
                   <div
                     key={index}
                     id={route}

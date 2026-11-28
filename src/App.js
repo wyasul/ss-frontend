@@ -426,6 +426,7 @@ const App = () => {
         isMobile={isMobile}
         hideNavbar={showHelpModal}
         submitterEmail={user?.email ?? null}
+        userUid={user?.uid ?? null}
         onSelectDate={setDate}
         showLastSkied={showLastSkied}
         setShowLastSkied={setShowLastSkied}

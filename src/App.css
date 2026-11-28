@@ -3608,3 +3608,34 @@ body, html {
     text-align: left;
   }
 }
+
+.route-star {
+  background: none;
+  border: none;
+  padding: 0 8px 0 0;
+  font-size: 18px;
+  line-height: 1;
+  color: rgba(255, 255, 255, 0.35);
+  cursor: pointer;
+  align-self: center;
+  transition: color 0.2s, transform 0.15s;
+}
+
+.route-star:hover {
+  color: rgba(255, 200, 80, 0.8);
+  transform: scale(1.15);
+}
+
+.route-star-active {
+  color: #ffc850;
+}
+
+.route-bar {
+  display: flex;
+  align-items: center;
+}
+
+.route-bar > a {
+  flex: 1;
+  min-width: 0;
+}
