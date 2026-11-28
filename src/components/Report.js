@@ -1010,12 +1010,23 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
                     Days each route was skied in the last 2 weeks. Click a date to open that day's report.
                   </p>
                   <ul className="all-routes-list">
-                    {allRoutesData.map((entry) => (
+                    {[...allRoutesData]
+                      .sort((a, b) => (isStarred(b.route) ? 1 : 0) - (isStarred(a.route) ? 1 : 0))
+                      .map((entry) => (
                       <li
                         key={entry.route}
                         className={`all-routes-row${entry.dates.length === 0 ? ' all-routes-row-empty' : ''}`}
                       >
                         <div className="all-routes-name">
+                          <button
+                            type="button"
+                            className={`route-star${isStarred(entry.route) ? ' route-star-active' : ''}`}
+                            onClick={() => toggleStar(entry.route)}
+                            aria-label={isStarred(entry.route) ? `Unstar ${entry.route}` : `Star ${entry.route}`}
+                            title={isStarred(entry.route) ? 'Unstar' : 'Pin to top'}
+                          >
+                            {isStarred(entry.route) ? '★' : '☆'}
+                          </button>
                           <span className="last-skied-route">{entry.route}</span>
                           <span className="all-routes-when">
                             {entry.lastSkied ? lastSkiedLabel(entry.lastSkied) : 'not skied in last 2 weeks'}

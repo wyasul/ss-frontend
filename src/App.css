@@ -3809,3 +3809,13 @@ body, html {
 .navbar .route-bar .more-info-button {
   margin-right: 8px;
 }
+
+.all-routes-name .route-star {
+  padding: 0 8px 0 0;
+  font-size: 16px;
+}
+
+.all-routes-name .last-skied-route {
+  flex: 1;
+  text-align: left;
+}
