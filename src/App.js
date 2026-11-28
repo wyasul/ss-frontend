@@ -38,6 +38,7 @@ const App = () => {
   const [user, setUser] = useState(null);
   const [showLastSkied, setShowLastSkied] = useState(false);
   const [showAllRoutes, setShowAllRoutes] = useState(false);
+  const [showPhotoWall, setShowPhotoWall] = useState(false);
   const [showHelpModal, setShowHelpModal] = useState(false);
   const [helpModalVisible, setHelpModalVisible] = useState(false);
   const [helpModalShouldShow, setHelpModalShouldShow] = useState(false);
@@ -393,6 +394,14 @@ const App = () => {
           >
             All routes
           </button>
+          <button
+            type="button"
+            className="last-skied-cta"
+            onClick={() => setShowPhotoWall(true)}
+            disabled={loading}
+          >
+            Photos
+          </button>
         </div>
         {avy && (
           <a
@@ -432,6 +441,8 @@ const App = () => {
         setShowLastSkied={setShowLastSkied}
         showAllRoutes={showAllRoutes}
         setShowAllRoutes={setShowAllRoutes}
+        showPhotoWall={showPhotoWall}
+        setShowPhotoWall={setShowPhotoWall}
       />
     </div>
   );

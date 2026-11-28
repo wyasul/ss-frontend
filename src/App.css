@@ -3681,3 +3681,86 @@ body, html {
     padding: 0 4px 0 0;
   }
 }
+
+/* Photo wall */
+.photo-wall-modal-content {
+  max-width: min(960px, 92vw);
+  max-height: 82vh;
+  overflow-y: auto;
+}
+
+.photo-wall-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 10px;
+}
+
+.photo-wall-item {
+  margin: 0;
+}
+
+.photo-wall-item img {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: 10px;
+  cursor: zoom-in;
+  display: block;
+}
+
+.photo-wall-caption {
+  display: block;
+  width: 100%;
+  background: none;
+  border: none;
+  color: rgba(255, 255, 255, 0.75);
+  font: inherit;
+  font-size: 0.68em;
+  padding: 3px 0 0;
+  cursor: pointer;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.photo-wall-caption:hover {
+  color: #f16f0b;
+}
+
+/* Admin modal */
+.admin-modal-content {
+  max-width: min(760px, 92vw);
+  max-height: 82vh;
+  overflow-y: auto;
+  text-align: left;
+}
+
+.admin-key-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.admin-stats h4 {
+  margin: 14px 0 6px;
+  color: #f16f0b;
+}
+
+.admin-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.8em;
+}
+
+.admin-table th,
+.admin-table td {
+  text-align: left;
+  padding: 4px 8px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.admin-table th {
+  color: rgba(255, 255, 255, 0.6);
+  font-weight: normal;
+}

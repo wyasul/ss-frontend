@@ -124,7 +124,7 @@ const getTodayLocalYYYYMMDD = () => {
   return `${y}-${m}-${day}`;
 };
 
-const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavbar, submitterEmail, onSelectDate, showLastSkied, setShowLastSkied, showAllRoutes, setShowAllRoutes, userUid }) => {
+const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavbar, submitterEmail, onSelectDate, showLastSkied, setShowLastSkied, showAllRoutes, setShowAllRoutes, showPhotoWall, setShowPhotoWall, userUid }) => {
   const [report, setReport] = useState(null);
   const [reportOrder, setReportOrder] = useState([]); // explicit order: most photos first, 10420 last
   const [error, setError] = useState(null);
@@ -132,6 +132,13 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
   const [selectedRoute, setSelectedRoute] = useState(null);
   const [routeFilter, setRouteFilter] = useState('');
   const [starredRoutes, setStarredRoutes] = useState([]);
+  const [photoWall, setPhotoWall] = useState(null); // null = not fetched for this place/activity
+  const [photoWallLoading, setPhotoWallLoading] = useState(false);
+  const [showAdmin, setShowAdmin] = useState(false);
+  const [adminKey, setAdminKey] = useState(() => localStorage.getItem('ss_admin_key') || '');
+  const [adminStats, setAdminStats] = useState(null);
+  const [adminError, setAdminError] = useState(null);
+  const [adminTopUsers, setAdminTopUsers] = useState(null);
   const [showMap, setShowMap] = useState({}); // State to track map visibility
   const [showActivityDescriptions, setShowActivityDescriptions] = useState({}); // per-route: show Strava description under each activity
   const [showRateLimitInfo, setShowRateLimitInfo] = useState(false);
@@ -259,6 +266,62 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
   useEffect(() => {
     setRouteFilter('');
   }, [place, activity, date]);
+
+  // Photo firehose: recent photos across all routes, fetched when opened
+  useEffect(() => {
+    setPhotoWall(null);
+  }, [place, activity]);
+
+  useEffect(() => {
+    if (!showPhotoWall) return undefined;
+    trackEvent('open_photo_wall', { place, activity });
+    if (photoWall) return undefined;
+    let cancelled = false;
+    setPhotoWallLoading(true);
+    axios
+      .get(`${API_BASE_URL}/api/photos/${encodeURIComponent(place)}/${encodeURIComponent(activity)}?days=7`)
+      .then((res) => {
+        if (!cancelled) setPhotoWall(Array.isArray(res.data?.photos) ? res.data.photos : []);
+      })
+      .catch(() => {
+        if (!cancelled) setPhotoWall([]);
+      })
+      .finally(() => {
+        if (!cancelled) setPhotoWallLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [showPhotoWall]);
+
+  // Admin dashboard (owner emails only)
+  const ADMIN_EMAILS = ['wyattsullivan02@gmail.com', 'wyatt.sullivan@synopticdata.com'];
+  const isAdmin = ADMIN_EMAILS.includes(String(submitterEmail || '').toLowerCase());
+
+  const loadAdminStats = (key) => {
+    setAdminError(null);
+    setAdminStats(null);
+    axios
+      .get(`${API_BASE_URL}/api/admin/stats?key=${encodeURIComponent(key)}`)
+      .then((res) => {
+        setAdminStats(res.data);
+        localStorage.setItem('ss_admin_key', key);
+      })
+      .catch((err) => {
+        setAdminError(err.response?.status === 403 ? 'Wrong admin key.' : 'Could not load stats.');
+      });
+    // Top users straight from Firestore (works if rules allow the owner to read)
+    import('firebase/firestore').then(({ collection, query, orderBy, limit, getDocs }) => {
+      getDocs(query(collection(db, 'users'), orderBy('totalEvents', 'desc'), limit(15)))
+        .then((snap) => {
+          setAdminTopUsers(snap.docs.map((d) => {
+            const u = d.data();
+            return { email: u.email || d.id, totalEvents: u.totalEvents || 0, sessionCount: u.sessionCount || 0 };
+          }));
+        })
+        .catch(() => setAdminTopUsers(null));
+    });
+  };
 
   // Starred routes live on the user's Firestore doc so they follow them
   // across devices. One flat list of route names across places.
@@ -955,6 +1018,151 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
           </div>
         </div>
       )}
+      {showPhotoWall && (
+        <div
+          className="rate-limit-modal-overlay"
+          onClick={() => setShowPhotoWall(false)}
+          role="dialog"
+          aria-label="Recent photos"
+        >
+          <div
+            className="rate-limit-modal-content photo-wall-modal-content"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              type="button"
+              className="rate-limit-modal-close"
+              onClick={() => setShowPhotoWall(false)}
+              aria-label="Close"
+            >
+              ×
+            </button>
+            <h3 className="rate-limit-modal-title">Last 7 days — {place}</h3>
+            {photoWallLoading && <p className="rate-limit-modal-text">Loading…</p>}
+            {!photoWallLoading && photoWall && photoWall.length === 0 && (
+              <p className="rate-limit-modal-text">No photos in the last week.</p>
+            )}
+            {!photoWallLoading && photoWall && photoWall.length > 0 && (
+              <div className="photo-wall-grid">
+                {photoWall.map((p) => (
+                  <figure key={p.photo} className="photo-wall-item">
+                    <img
+                      src={p.photo}
+                      alt={p.route}
+                      loading="lazy"
+                      onClick={() => setExpandedPhotoSrc(p.photo)}
+                    />
+                    <figcaption>
+                      <button
+                        type="button"
+                        className="photo-wall-caption"
+                        title="Open this day's report"
+                        onClick={() => {
+                          setShowPhotoWall(false);
+                          handleRouteDateClick(p.route, p.date);
+                        }}
+                      >
+                        {p.route} · {String(p.date).slice(5).replace('-', '/')}
+                      </button>
+                    </figcaption>
+                  </figure>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+      {showAdmin && isAdmin && (
+        <div
+          className="rate-limit-modal-overlay"
+          onClick={() => setShowAdmin(false)}
+          role="dialog"
+          aria-label="Admin"
+        >
+          <div
+            className="rate-limit-modal-content admin-modal-content"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              type="button"
+              className="rate-limit-modal-close"
+              onClick={() => setShowAdmin(false)}
+              aria-label="Close"
+            >
+              ×
+            </button>
+            <h3 className="rate-limit-modal-title">Admin</h3>
+            {!adminStats && (
+              <div className="admin-key-row">
+                <input
+                  type="password"
+                  className="route-filter-input"
+                  placeholder="Admin key"
+                  value={adminKey}
+                  onChange={(e) => setAdminKey(e.target.value)}
+                  onKeyDown={(e) => e.key === 'Enter' && loadAdminStats(adminKey)}
+                />
+                <button type="button" className="feature-request-send" onClick={() => loadAdminStats(adminKey)}>
+                  Load
+                </button>
+              </div>
+            )}
+            {adminError && <p className="rate-limit-modal-text">{adminError}</p>}
+            {adminStats && (
+              <div className="admin-stats">
+                <h4>Scrape health</h4>
+                <table className="admin-table">
+                  <thead><tr><th>Place</th><th>Activity</th><th>Last report</th><th>#</th><th>Status</th><th>Routes</th></tr></thead>
+                  <tbody>
+                    {adminStats.scrapes.map((s2) => (
+                      <tr key={`${s2.place}|${s2.activity}`}>
+                        <td>{s2.place}</td>
+                        <td>{s2.activity}</td>
+                        <td>{String(s2.lastReport).slice(0, 10)}</td>
+                        <td>{s2.reportNumber}</td>
+                        <td>{s2.partial ? `partial ${s2.segmentsDone ?? '?'}/${s2.segmentsTotal ?? '?'}` : 'complete'}</td>
+                        <td>{s2.routeCount}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                <h4>LLM usage (gpt-4o-mini)</h4>
+                {adminStats.llmUsage.length === 0 ? (
+                  <p className="rate-limit-modal-text">No usage recorded yet (tracking started Nov 28).</p>
+                ) : (
+                  <table className="admin-table">
+                    <thead><tr><th>Day</th><th>Calls</th><th>Tokens in</th><th>Tokens out</th><th>~Cost</th></tr></thead>
+                    <tbody>
+                      {adminStats.llmUsage.map((u) => (
+                        <tr key={`${u.day}|${u.model}`}>
+                          <td>{u.day}</td>
+                          <td>{u.calls}</td>
+                          <td>{u.promptTokens?.toLocaleString()}</td>
+                          <td>{u.completionTokens?.toLocaleString()}</td>
+                          <td>${(((u.promptTokens || 0) * 0.15 + (u.completionTokens || 0) * 0.6) / 1e6).toFixed(3)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                )}
+                <h4>Top users</h4>
+                {adminTopUsers ? (
+                  <table className="admin-table">
+                    <thead><tr><th>Email</th><th>Events</th><th>Sessions</th></tr></thead>
+                    <tbody>
+                      {adminTopUsers.map((u) => (
+                        <tr key={u.email}><td>{u.email}</td><td>{u.totalEvents}</td><td>{u.sessionCount}</td></tr>
+                      ))}
+                    </tbody>
+                  </table>
+                ) : (
+                  <p className="rate-limit-modal-text">Firestore user list unavailable (rules or no data).</p>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
       {showHowItWorks && (
         <div
           className="rate-limit-modal-overlay"
@@ -1091,6 +1299,15 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
 
   const helpButtonsRow = (
     <div className="help-buttons-container">
+      {isAdmin && (
+        <button
+          type="button"
+          className="rate-limit-help-button"
+          onClick={() => setShowAdmin(true)}
+        >
+          Admin
+        </button>
+      )}
       <button
         type="button"
         className="rate-limit-help-button"
