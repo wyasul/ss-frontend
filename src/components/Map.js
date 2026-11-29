@@ -58,15 +58,20 @@ const Map = ({ polylines, mapId, activityInfo, photos, displayImages, setDisplay
     if (!map.current) return;
     const next = !showHeat;
     setShowHeat(next);
-    if (!next) {
-      if (map.current.getLayer('heat-tracks')) {
-        map.current.setLayoutProperty('heat-tracks', 'visibility', 'none');
+    const setHeatVisibility = (value) => {
+      for (const id of ['heat-tracks-glow', 'heat-tracks']) {
+        if (map.current.getLayer(id)) {
+          map.current.setLayoutProperty(id, 'visibility', value);
+        }
       }
+    };
+    if (!next) {
+      setHeatVisibility('none');
       return;
     }
     try {
       if (map.current.getLayer('heat-tracks')) {
-        map.current.setLayoutProperty('heat-tracks', 'visibility', 'visible');
+        setHeatVisibility('visible');
         return;
       }
       setHeatLoading(true);
@@ -92,13 +97,25 @@ const Map = ({ polylines, mapId, activityInfo, photos, displayImages, setDisplay
         : map.current.getLayer(`route-${mapId}-0`)
           ? `route-${mapId}-0`
           : undefined;
+      // Wide soft glow + bright core — overlapping lines don't stack opacity
+      // in one layer, so visibility has to come from the styling itself
+      map.current.addLayer(
+        {
+          id: 'heat-tracks-glow',
+          type: 'line',
+          source: 'heat-tracks',
+          layout: { 'line-join': 'round', 'line-cap': 'round' },
+          paint: { 'line-color': '#00c8ff', 'line-width': 7, 'line-opacity': 0.25, 'line-blur': 3 },
+        },
+        beforeId
+      );
       map.current.addLayer(
         {
           id: 'heat-tracks',
           type: 'line',
           source: 'heat-tracks',
           layout: { 'line-join': 'round', 'line-cap': 'round' },
-          paint: { 'line-color': '#4fc3f7', 'line-width': 2, 'line-opacity': 0.22 },
+          paint: { 'line-color': '#b7f1ff', 'line-width': 1.8, 'line-opacity': 0.75 },
         },
         beforeId
       );
