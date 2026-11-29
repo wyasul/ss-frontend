@@ -5,7 +5,7 @@ import Map from './Map';
 import { isMobileDevice } from '../utils';
 import { trackEvent } from '../analytics';
 import { db } from '../firebase';
-import { doc, getDocFromServer, setDoc } from 'firebase/firestore';
+import { doc, getDoc, setDoc } from 'firebase/firestore';
 import doIt from '../assets/sounds/do-it.wav';
 import rightOn from '../assets/sounds/right-on.wav';
 import yesScience from '../assets/sounds/yes-science.wav';
@@ -159,7 +159,6 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
   const [allRoutesData, setAllRoutesData] = useState(null); // null = not fetched for this place/activity
   const [allRoutesLoading, setAllRoutesLoading] = useState(false);
   const [allRoutesError, setAllRoutesError] = useState(null);
-  const [expandedHits, setExpandedHits] = useState({}); // route -> show hit grid
   const [routeSnow, setRouteSnow] = useState(null); // route -> {past7Cm, next3Cm, elevation}
   const [conditionsTrend, setConditionsTrend] = useState(null); // route -> [{date, adjective, conditions}]
   const routeRefs = useRef({});
@@ -374,12 +373,12 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
   useEffect(() => {
     if (!userUid) return undefined;
     let cancelled = false;
-    // getDocFromServer, NOT getDoc: on page load the analytics counter write
-    // is still pending, and latency compensation would serve a local doc view
-    // containing only that write's fields — stars would look unsaved.
-    getDocFromServer(doc(db, 'users', userUid))
+    // Stars live in their own doc (users/{uid}/prefs/stars): the analytics
+    // counter writes race page load, and Firestore's pending-write overlay
+    // made the shared user doc read back without the stars field.
+    getDoc(doc(db, 'users', userUid, 'prefs', 'stars'))
       .then((snap) => {
-        const stars = snap.exists() ? snap.data().starredRoutes : null;
+        const stars = snap.exists() ? snap.data().routes : null;
         console.info('[Stars] loaded for', userUid, '→', Array.isArray(stars) ? stars : '(none saved)');
         if (!cancelled && Array.isArray(stars)) setStarredRoutes(stars);
       })
@@ -397,7 +396,7 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
     setStarredRoutes(next);
     trackEvent(wasStarred ? 'unstar_route' : 'star_route', { place, activity, route: routeName });
     if (userUid) {
-      setDoc(doc(db, 'users', userUid), { starredRoutes: next }, { merge: true })
+      setDoc(doc(db, 'users', userUid, 'prefs', 'stars'), { routes: next })
         .then(() => console.info('[Stars] saved', next.length, 'stars for', userUid))
         .catch((e) => console.warn('[Stars] save failed:', e?.code || e?.message || e));
     } else {
@@ -1111,7 +1110,7 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
               ) : (
                 <>
                   <p className="rate-limit-modal-text last-skied-hint">
-                    Days each route was skied in the last 2 weeks. Click a date to open that day's report.
+                    Skier activity by day — click a colored day to open that report.
                   </p>
                   <ul className="all-routes-list">
                     {[...allRoutesData]
@@ -1139,42 +1138,9 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
                           <span className="all-routes-when">
                             {entry.lastSkied ? lastSkiedLabel(entry.lastSkied) : 'not skied recently'}
                           </span>
-                          <button
-                            type="button"
-                            className={`hit-grid-toggle${expandedHits[entry.route] ? ' hit-grid-toggle-open' : ''}`}
-                            onClick={() =>
-                              setExpandedHits((p) => ({ ...p, [entry.route]: !p[entry.route] }))
-                            }
-                            aria-label={`${expandedHits[entry.route] ? 'Hide' : 'Show'} 90-day activity for ${entry.route}`}
-                            title="90-day activity"
-                          >
-                            ▾
-                          </button>
                         </div>
                         {renderSnowLine(entry.route)}
-                        {expandedHits[entry.route] && renderHitGrid(entry)}
-                        <div className="all-routes-dates">
-                          {entry.dates.filter((d) => {
-                            // chips stay a 2-week view; the grid covers 90 days
-                            const cutoff = new Date();
-                            cutoff.setDate(cutoff.getDate() - 14);
-                            return new Date(lastSkiedDateStr(d.date)) >= cutoff;
-                          }).map((d) => {
-                            const ds = lastSkiedDateStr(d.date);
-                            return (
-                              <button
-                                key={ds}
-                                type="button"
-                                className="route-date-chip"
-                                onClick={() => handleRouteDateClick(entry.route, d.date)}
-                                title={`${d.numHits} ${d.numHits === 1 ? 'skier' : 'skiers'}`}
-                              >
-                                {ds.slice(5).replace('-', '/')}
-                                <span className="route-date-chip-hits">{d.numHits}</span>
-                              </button>
-                            );
-                          })}
-                        </div>
+                        {entry.dates.length > 0 && renderHitGrid(entry)}
                       </li>
                     ))}
                   </ul>
