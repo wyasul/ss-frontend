@@ -790,7 +790,7 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
     return (
       <div className="hit-grid-wrap">
         <div className="hit-grid-daylabels" aria-hidden="true">
-          <span></span><span>M</span><span></span><span>W</span><span></span><span>F</span><span></span>
+          {['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((l, i) => <span key={i}>{l}</span>)}
         </div>
         <div className="hit-grid" aria-label={`Skier activity since ${days[0]?.label}`}>
           {days.map((d) => (
