@@ -764,21 +764,33 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
   const renderHitGrid = (entry) => {
     const hitsByDay = {};
     for (const d of entry.dates) hitsByDay[lastSkiedDateStr(d.date)] = d.numHits || 0;
+
+    // Size the grid to this route's actual history (whole weeks, 4–13 of
+    // them) — a fixed 90 days is mostly empty early season.
+    const dayKeys = Object.keys(hitsByDay).sort();
+    let span = 28;
+    if (dayKeys[0]) {
+      const diff = Math.ceil((Date.now() - new Date(`${dayKeys[0]}T12:00:00`).getTime()) / 86400000) + 1;
+      span = Math.min(90, Math.max(28, Math.ceil(diff / 7) * 7));
+    }
+
     const days = [];
-    for (let i = 89; i >= 0; i--) {
+    for (let i = span - 1; i >= 0; i--) {
       const dt = new Date();
       dt.setDate(dt.getDate() - i);
       const key = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
-      days.push({ key, hits: hitsByDay[key] || 0 });
+      const label = dt.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+      days.push({ key, label, hits: hitsByDay[key] || 0 });
     }
     return (
-      <div className="hit-grid" aria-label="Skier activity, last 90 days">
+      <div className="hit-grid" aria-label={`Skier activity, last ${span} days`}>
         {days.map((d) => (
           <span
             key={d.key}
-            className="hit-cell"
-            title={`${d.key}: ${d.hits} skier${d.hits === 1 ? '' : 's'}`}
+            className={`hit-cell${d.hits > 0 ? ' hit-cell-active' : ''}`}
+            title={`${d.label} — ${d.hits} skier${d.hits === 1 ? '' : 's'}`}
             style={{ background: hitColor(d.hits) }}
+            onClick={d.hits > 0 ? () => handleRouteDateClick(entry.route, d.key) : undefined}
           />
         ))}
       </div>
