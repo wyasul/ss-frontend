@@ -1475,7 +1475,7 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
               </li>
             </ol>
             <p className="rate-limit-modal-text how-to-help-footnote">
-              Thank you — every cookie noticeably improves how much of each day we can capture.
+              Thank you! Every cookie noticeably improves how much of each day we can capture.
             </p>
           </div>
         </div>
