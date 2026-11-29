@@ -5,7 +5,7 @@ import Map from './Map';
 import { isMobileDevice } from '../utils';
 import { trackEvent } from '../analytics';
 import { db } from '../firebase';
-import { doc, getDoc, setDoc } from 'firebase/firestore';
+import { doc, getDocFromServer, setDoc } from 'firebase/firestore';
 import doIt from '../assets/sounds/do-it.wav';
 import rightOn from '../assets/sounds/right-on.wav';
 import yesScience from '../assets/sounds/yes-science.wav';
@@ -374,7 +374,10 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
   useEffect(() => {
     if (!userUid) return undefined;
     let cancelled = false;
-    getDoc(doc(db, 'users', userUid))
+    // getDocFromServer, NOT getDoc: on page load the analytics counter write
+    // is still pending, and latency compensation would serve a local doc view
+    // containing only that write's fields — stars would look unsaved.
+    getDocFromServer(doc(db, 'users', userUid))
       .then((snap) => {
         const stars = snap.exists() ? snap.data().starredRoutes : null;
         console.info('[Stars] loaded for', userUid, '→', Array.isArray(stars) ? stars : '(none saved)');
