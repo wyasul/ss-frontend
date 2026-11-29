@@ -479,21 +479,11 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
   const renderSnowLine = (routeName) => {
     const snow = routeSnow?.[routeName];
     if (!snow) return null;
+    // Forecast, elevation, and SNOTEL chips hidden for now — data still
+    // flows from the backend, re-add chips here to restore them.
     return (
       <div className="route-snow-line">
         <span className="snow-chip">❄ past week: {cmToIn(snow.past7Cm)}″</span>
-        <span className="snow-chip">❄ next 3 days: {cmToIn(snow.next3Cm)}″</span>
-        {snow.elevation != null && (
-          <span className="snow-chip">{Math.round(snow.elevation * 3.28084).toLocaleString()} ft</span>
-        )}
-        {snow.snotel && (
-          <span
-            className="snow-chip snow-chip-snotel"
-            title={`${snow.snotel.station} SNOTEL, ${snow.snotel.distanceKm} km away at ${snow.snotel.elevationFt.toLocaleString()} ft`}
-          >
-            📏 SNOTEL · {snow.snotel.station}: {snow.snotel.newSnow7In}″ wk · {snow.snotel.depthIn}″ base
-          </span>
-        )}
       </div>
     );
   };
@@ -1935,11 +1925,6 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
                   </ul>
                 </div>
               ))}
-              <div className="photos-section">
-                <div className="photos-slideshow">
-                  {report[selectedRoute].photos.map((photo, k) => renderPhotoTileWithMap(photo, k, selectedRoute))}
-                </div>
-              </div>
             </div>
           </div>
         </div>
