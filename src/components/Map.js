@@ -33,7 +33,7 @@ const calculateAverageBearing = (polylines) => {
   return (averageBearing + 360) % 360; // Normalize to 0-360
 };
 
-const Map = ({ polylines, mapId, activityInfo, photos, displayImages, setDisplayImages, onMapError, size = 'default', onPolylineHover }) => {
+const Map = ({ polylines, mapId, activityInfo, photos, displayImages, setDisplayImages, onMapError, size = 'default', onPolylineHover, getHeatTracks }) => {
   const isLarge = size === 'large';
   const mapContainer = useRef(null);
   const map = useRef(null);
@@ -49,6 +49,66 @@ const Map = ({ polylines, mapId, activityInfo, photos, displayImages, setDisplay
   const hitAreaWidth = 20;
   const casingWidth = isLarge ? 5 : 0;
   const [mapError, setMapError] = useState(null);
+  const [showHeat, setShowHeat] = useState(false);
+  const [heatLoading, setHeatLoading] = useState(false);
+  const heatTracksRef = useRef(null);
+
+  // Week-of-tracks heat layer under the day's routes
+  const toggleHeat = async () => {
+    if (!map.current) return;
+    const next = !showHeat;
+    setShowHeat(next);
+    if (!next) {
+      if (map.current.getLayer('heat-tracks')) {
+        map.current.setLayoutProperty('heat-tracks', 'visibility', 'none');
+      }
+      return;
+    }
+    try {
+      if (map.current.getLayer('heat-tracks')) {
+        map.current.setLayoutProperty('heat-tracks', 'visibility', 'visible');
+        return;
+      }
+      setHeatLoading(true);
+      if (!heatTracksRef.current) {
+        heatTracksRef.current = await getHeatTracks();
+      }
+      const tracks = heatTracksRef.current;
+      if (!map.current || !Array.isArray(tracks) || tracks.length === 0) return;
+      map.current.addSource('heat-tracks', {
+        type: 'geojson',
+        data: {
+          type: 'Feature',
+          properties: {},
+          geometry: {
+            type: 'MultiLineString',
+            coordinates: tracks.map((t) => t.map((p) => [p[1], p[0]])),
+          },
+        },
+      });
+      // Slot beneath today's route lines so they stay prominent
+      const beforeId = map.current.getLayer(`route-${mapId}-0-casing`)
+        ? `route-${mapId}-0-casing`
+        : map.current.getLayer(`route-${mapId}-0`)
+          ? `route-${mapId}-0`
+          : undefined;
+      map.current.addLayer(
+        {
+          id: 'heat-tracks',
+          type: 'line',
+          source: 'heat-tracks',
+          layout: { 'line-join': 'round', 'line-cap': 'round' },
+          paint: { 'line-color': '#4fc3f7', 'line-width': 2, 'line-opacity': 0.22 },
+        },
+        beforeId
+      );
+    } catch (e) {
+      console.error('Heat tracks failed:', e);
+      setShowHeat(false);
+    } finally {
+      setHeatLoading(false);
+    }
+  };
 
   // Parent re-renders pass new array identities every time; rebuilding the
   // map on identity alone tears down/recreates Mapbox constantly (slow, and
@@ -65,6 +125,7 @@ const Map = ({ polylines, mapId, activityInfo, photos, displayImages, setDisplay
     if (map.current) {
       map.current.remove();
       map.current = null;
+      setShowHeat(false); // layers died with the old map
     }
 
     const initializeMap = async () => {
@@ -546,6 +607,16 @@ const Map = ({ polylines, mapId, activityInfo, photos, displayImages, setDisplay
             >
               {is3D ? '2D' : '3D'}
             </button>
+            {getHeatTracks && (
+              <button
+                type="button"
+                className="map-control-btn"
+                onClick={toggleHeat}
+                disabled={heatLoading}
+              >
+                {heatLoading ? 'Loading…' : showHeat ? 'Hide 1wk heatmap' : '1wk heatmap'}
+              </button>
+            )}
           </div>
         </>
       )}

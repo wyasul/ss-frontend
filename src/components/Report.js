@@ -346,6 +346,20 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
     });
   };
 
+  // Week-of-tracks for the mega map heat toggle, fetched lazily and cached
+  const heatTracksCacheRef = useRef({});
+  const getHeatTracks = async () => {
+    const key = `${place}|${activity}`;
+    if (!heatTracksCacheRef.current[key]) {
+      trackEvent('show_heatmap', { place, activity });
+      const res = await axios.get(
+        `${API_BASE_URL}/api/route-tracks/${encodeURIComponent(place)}/${encodeURIComponent(activity)}?days=7`
+      );
+      heatTracksCacheRef.current[key] = Array.isArray(res.data?.tracks) ? res.data.tracks : [];
+    }
+    return heatTracksCacheRef.current[key];
+  };
+
   // Starred routes live on the user's Firestore doc so they follow them
   // across devices. One flat list of route names across places.
   useEffect(() => {
@@ -1699,6 +1713,7 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
                       setDisplayImagesState((prev) => ({ ...prev, [BIG_MAP_ROUTE_KEY]: newValue }))
                     }
                     onMapError={() => setHideBigMap(true)}
+                    getHeatTracks={getHeatTracks}
                     size="large"
                   />
                 </div>
@@ -1940,6 +1955,7 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
                           setDisplayImagesState((prev) => ({ ...prev, [BIG_MAP_ROUTE_KEY]: newValue }))
                         }
                         onMapError={() => setHideBigMap(true)}
+                        getHeatTracks={getHeatTracks}
                         size="large"
                       />
                     </div>
