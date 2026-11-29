@@ -483,13 +483,10 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
   const renderSnowLine = (routeName) => {
     const snow = routeSnow?.[routeName];
     if (!snow) return null;
-    // Forecast, elevation, and SNOTEL chips hidden for now — data still
-    // flows from the backend, re-add chips here to restore them.
-    return (
-      <div className="route-snow-line">
-        <span className="snow-chip">❄ past week: {cmToIn(snow.past7Cm)}″</span>
-      </div>
-    );
+    // All snow chips hidden for now — data still flows from the backend;
+    // restore by rebuilding the chip markup here (snow has past7Cm, next3Cm,
+    // elevation, snotel).
+    return null;
   };
 
   // The open button lives in App (under the date picker); fetch when the modal opens
