@@ -1720,7 +1720,7 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
         <p style={{ fontSize: '12px', color: '#ffffff', margin: '5px 0' }}>
           {isMobile ? (
             <>
-            Routes populate for the day at 7:30pm
+            Routes populate for the day around 7:45pm
             </>
           ) : (
             'Click a route to see who skied it'
