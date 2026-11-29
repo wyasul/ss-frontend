@@ -159,6 +159,7 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
   const [allRoutesData, setAllRoutesData] = useState(null); // null = not fetched for this place/activity
   const [allRoutesLoading, setAllRoutesLoading] = useState(false);
   const [allRoutesError, setAllRoutesError] = useState(null);
+  const [expandedHits, setExpandedHits] = useState({}); // route -> show hit grid
   const [routeSnow, setRouteSnow] = useState(null); // route -> {past7Cm, next3Cm, elevation}
   const [conditionsTrend, setConditionsTrend] = useState(null); // route -> [{date, adjective, conditions}]
   const routeRefs = useRef({});
@@ -376,9 +377,10 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
     getDoc(doc(db, 'users', userUid))
       .then((snap) => {
         const stars = snap.exists() ? snap.data().starredRoutes : null;
+        console.info('[Stars] loaded for', userUid, '→', Array.isArray(stars) ? stars : '(none saved)');
         if (!cancelled && Array.isArray(stars)) setStarredRoutes(stars);
       })
-      .catch(() => {});
+      .catch((e) => console.warn('[Stars] load failed:', e?.code || e?.message || e));
     return () => {
       cancelled = true;
     };
@@ -392,9 +394,9 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
     setStarredRoutes(next);
     trackEvent(wasStarred ? 'unstar_route' : 'star_route', { place, activity, route: routeName });
     if (userUid) {
-      setDoc(doc(db, 'users', userUid), { starredRoutes: next }, { merge: true }).catch((e) => {
-        console.warn('[Stars] save failed:', e?.code || e?.message || e);
-      });
+      setDoc(doc(db, 'users', userUid), { starredRoutes: next }, { merge: true })
+        .then(() => console.info('[Stars] saved', next.length, 'stars for', userUid))
+        .catch((e) => console.warn('[Stars] save failed:', e?.code || e?.message || e));
     } else {
       console.warn('[Stars] not signed in — star not saved');
     }
@@ -523,7 +525,7 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
       setAllRoutesError(null);
       try {
         const res = await axios.get(
-          `${API_BASE_URL}/api/route-history/${encodeURIComponent(place)}/${encodeURIComponent(activity)}?days=14`
+          `${API_BASE_URL}/api/route-history/${encodeURIComponent(place)}/${encodeURIComponent(activity)}?days=90`
         );
         if (!cancelled) setAllRoutesData(Array.isArray(res.data?.routes) ? res.data.routes : []);
       } catch (err) {
@@ -753,6 +755,34 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
       pendingRouteRef.current = routeEntry.route;
       onSelectDate(dateStr);
     }
+  };
+
+  // GitHub-style hit grid for the all-routes modal (orange intensity ramp)
+  const hitColor = (h) =>
+    h >= 10 ? '#f16f0b' : h >= 6 ? '#c7660c' : h >= 3 ? '#8f4e0e' : h >= 1 ? '#5a3310' : 'rgba(255,255,255,0.07)';
+
+  const renderHitGrid = (entry) => {
+    const hitsByDay = {};
+    for (const d of entry.dates) hitsByDay[lastSkiedDateStr(d.date)] = d.numHits || 0;
+    const days = [];
+    for (let i = 89; i >= 0; i--) {
+      const dt = new Date();
+      dt.setDate(dt.getDate() - i);
+      const key = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+      days.push({ key, hits: hitsByDay[key] || 0 });
+    }
+    return (
+      <div className="hit-grid" aria-label="Skier activity, last 90 days">
+        {days.map((d) => (
+          <span
+            key={d.key}
+            className="hit-cell"
+            title={`${d.key}: ${d.hits} skier${d.hits === 1 ? '' : 's'}`}
+            style={{ background: hitColor(d.hits) }}
+          />
+        ))}
+      </div>
+    );
   };
 
   const handleRouteDateClick = (routeName, rawDate) => {
@@ -1082,12 +1112,29 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
                           </button>
                           <span className="last-skied-route">{entry.route}</span>
                           <span className="all-routes-when">
-                            {entry.lastSkied ? lastSkiedLabel(entry.lastSkied) : 'not skied in last 2 weeks'}
+                            {entry.lastSkied ? lastSkiedLabel(entry.lastSkied) : 'not skied recently'}
                           </span>
+                          <button
+                            type="button"
+                            className={`hit-grid-toggle${expandedHits[entry.route] ? ' hit-grid-toggle-open' : ''}`}
+                            onClick={() =>
+                              setExpandedHits((p) => ({ ...p, [entry.route]: !p[entry.route] }))
+                            }
+                            aria-label={`${expandedHits[entry.route] ? 'Hide' : 'Show'} 90-day activity for ${entry.route}`}
+                            title="90-day activity"
+                          >
+                            ▾
+                          </button>
                         </div>
                         {renderSnowLine(entry.route)}
+                        {expandedHits[entry.route] && renderHitGrid(entry)}
                         <div className="all-routes-dates">
-                          {entry.dates.map((d) => {
+                          {entry.dates.filter((d) => {
+                            // chips stay a 2-week view; the grid covers 90 days
+                            const cutoff = new Date();
+                            cutoff.setDate(cutoff.getDate() - 14);
+                            return new Date(lastSkiedDateStr(d.date)) >= cutoff;
+                          }).map((d) => {
                             const ds = lastSkiedDateStr(d.date);
                             return (
                               <button
@@ -1410,6 +1457,9 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
 
   const helpButtonsRow = (
     <div className="help-buttons-container">
+      {submitterEmail && (
+        <span className="signed-in-as" title="Signed-in account">{submitterEmail}</span>
+      )}
       {isAdmin && (
         <button
           type="button"
