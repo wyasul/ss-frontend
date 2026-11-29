@@ -1462,6 +1462,20 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
               account, sharing your session cookie keeps the site alive. It's used in rotation with
               other accounts, only to read public activity data.
             </p>
+            <div className="how-to-help-warning">
+              <strong>Please read first — be honest with yourself about this.</strong> Your
+              "_strava4_session" cookie is a logged-in session, not a read-only key. Whoever holds it
+              can act as your account on Strava without your password: view your private activities and
+              routes (including home/work locations), see your settings, and view or change your
+              subscription. It cannot see your full card number (Strava never exposes that), but it is
+              real account access.
+              <ul>
+                <li>Only share it if you personally trust whoever runs this site.</li>
+                <li>Prefer a secondary/dedicated Strava account if you have one.</li>
+                <li>To revoke access any time: log out of Strava everywhere — that invalidates the cookie.</li>
+                <li>Never set your home/work "privacy zones" to your real address while donating.</li>
+              </ul>
+            </div>
             <ol className="how-to-help-steps">
               <li>Go to strava.com in Google Chrome and log in to your premium account</li>
               <li>Right-click anywhere → "Inspect" (or Ctrl/Cmd+Shift+I)</li>
