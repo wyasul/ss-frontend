@@ -400,7 +400,7 @@ const App = () => {
             onClick={() => setShowPhotoWall(true)}
             disabled={loading}
           >
-            Photos
+            All photos
           </button>
         </div>
         {avy && (
