@@ -3932,3 +3932,19 @@ body, html {
 .hit-cell-active:hover {
   outline: 1px solid rgba(255, 255, 255, 0.7);
 }
+
+/* All-routes rows: hit grid on the left, conditions trend fills the right */
+.all-routes-detail {
+  display: flex;
+  align-items: flex-start;
+  gap: 22px;
+  flex-wrap: wrap;
+}
+
+.all-routes-detail .conditions-trend {
+  margin-top: 8px;
+}
+
+.last-skied-modal-content {
+  max-width: min(820px, 94vw);
+}

@@ -1140,7 +1140,10 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
                           </span>
                         </div>
                         {renderSnowLine(entry.route)}
-                        {entry.dates.length > 0 && renderHitGrid(entry)}
+                        <div className="all-routes-detail">
+                          {entry.dates.length > 0 && renderHitGrid(entry)}
+                          {renderConditionsTrend(entry.route)}
+                        </div>
                       </li>
                     ))}
                   </ul>
