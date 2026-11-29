@@ -142,10 +142,14 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
   const [adminStats, setAdminStats] = useState(null);
   const [adminError, setAdminError] = useState(null);
   const [adminTopUsers, setAdminTopUsers] = useState(null);
+  const [segForm, setSegForm] = useState({ place: 'Salt Lake City, UT', activity: 'backcountry ski', route: '', segmentId: '' });
+  const [segCatalog, setSegCatalog] = useState(null); // existing routes for the selected place
+  const [segStatus, setSegStatus] = useState(null);
   const [showMap, setShowMap] = useState({}); // State to track map visibility
   const [showActivityDescriptions, setShowActivityDescriptions] = useState({}); // per-route: show Strava description under each activity
   const [showRateLimitInfo, setShowRateLimitInfo] = useState(false);
   const [showHowItWorks, setShowHowItWorks] = useState(false);
+  const [showHowToHelp, setShowHowToHelp] = useState(false);
   const [showFeatureRequest, setShowFeatureRequest] = useState(false);
   const [featureRequestText, setFeatureRequestText] = useState('');
   const [featureRequestSending, setFeatureRequestSending] = useState(false);
@@ -315,6 +319,48 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
       loadAdminStats(adminKey);
     }
   }, [showAdmin]);
+
+  // Existing segment catalog for the admin add-segment form
+  useEffect(() => {
+    if (!showAdmin || !isAdmin || !adminStats || !adminKey) return;
+    let cancelled = false;
+    setSegCatalog(null);
+    axios
+      .get(
+        `${API_BASE_URL}/api/admin/segments?key=${encodeURIComponent(adminKey)}&place=${encodeURIComponent(segForm.place)}&activity=${encodeURIComponent(segForm.activity)}`
+      )
+      .then((res) => {
+        if (!cancelled) setSegCatalog(res.data?.routes || {});
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line
+  }, [showAdmin, adminStats, segForm.place, segForm.activity]);
+
+  const submitAddSegment = () => {
+    setSegStatus('Adding…');
+    axios
+      .post(`${API_BASE_URL}/api/admin/add-segment`, {
+        key: adminKey,
+        place: segForm.place,
+        activity: segForm.activity,
+        route: segForm.route,
+        segmentId: segForm.segmentId,
+      })
+      .then((res) => {
+        const d = res.data;
+        setSegStatus(
+          d.message === 'segment already on route'
+            ? `Already on ${d.route} (${d.segments.length} segments).`
+            : `Added to ${d.route}${d.newRoute ? ' (new route!)' : ''} — now ${d.segments.length} segment${d.segments.length === 1 ? '' : 's'}. Scraped on the next run.`
+        );
+        setSegForm((f) => ({ ...f, segmentId: '' }));
+        setSegCatalog((c) => ({ ...(c || {}), [d.route]: d.segments }));
+      })
+      .catch((e) => setSegStatus(`Failed: ${e.response?.data?.error || e.message}`));
+  };
 
   const loadAdminStats = (rawKey) => {
     const key = String(rawKey || '').trim();
@@ -1294,6 +1340,59 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
                     </tbody>
                   </table>
                 )}
+                <h4>Add segment to a route</h4>
+                <div className="admin-seg-form">
+                  <select
+                    className="route-filter-input"
+                    value={segForm.place}
+                    onChange={(e) => setSegForm((f) => ({ ...f, place: e.target.value }))}
+                  >
+                    <option>Salt Lake City, UT</option>
+                    <option>Jackson, WY</option>
+                    <option>Rogers Pass, BC</option>
+                  </select>
+                  <select
+                    className="route-filter-input"
+                    value={segForm.activity}
+                    onChange={(e) => setSegForm((f) => ({ ...f, activity: e.target.value }))}
+                  >
+                    <option>backcountry ski</option>
+                    <option>trail run</option>
+                  </select>
+                  <input
+                    className="route-filter-input"
+                    list="admin-route-options"
+                    placeholder="Route (existing or new)"
+                    value={segForm.route}
+                    onChange={(e) => setSegForm((f) => ({ ...f, route: e.target.value }))}
+                  />
+                  <datalist id="admin-route-options">
+                    {segCatalog && Object.keys(segCatalog).sort().map((r) => (
+                      <option key={r} value={r}>{`${r} (${segCatalog[r].length} seg)`}</option>
+                    ))}
+                  </datalist>
+                  <input
+                    className="route-filter-input"
+                    type="number"
+                    placeholder="Strava segment ID"
+                    value={segForm.segmentId}
+                    onChange={(e) => setSegForm((f) => ({ ...f, segmentId: e.target.value }))}
+                  />
+                  <button
+                    type="button"
+                    className="feature-request-send"
+                    disabled={!segForm.route.trim() || !segForm.segmentId}
+                    onClick={submitAddSegment}
+                  >
+                    Add
+                  </button>
+                </div>
+                {segStatus && <p className="rate-limit-modal-text admin-seg-status">{segStatus}</p>}
+                {segCatalog && (
+                  <p className="rate-limit-modal-text admin-seg-status">
+                    {Object.keys(segCatalog).length} routes, {Object.values(segCatalog).reduce((s2, a) => s2 + a.length, 0)} segments in {segForm.place}.
+                  </p>
+                )}
                 <h4>Users ({adminTopUsers ? adminTopUsers.length : 0})</h4>
                 {adminTopUsers ? (
                   <table className="admin-table">
@@ -1336,6 +1435,47 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
             <h3 className="rate-limit-modal-title">How does it work?</h3>
             <p className="rate-limit-modal-text">
               Pick a place (e.g. Jackson, WY), activity type (e.g. backcountry ski), and date. We fetch Strava activities for that day and show you routes with photos and maps. Routes are ordered by how many photos they have. Strava limits how much data we can request, so sometimes not every activity will show up.
+            </p>
+          </div>
+        </div>
+      )}
+      {showHowToHelp && (
+        <div
+          className="rate-limit-modal-overlay"
+          onClick={() => setShowHowToHelp(false)}
+          role="dialog"
+          aria-label="How can I help"
+        >
+          <div className="rate-limit-modal-content how-to-help-modal" onClick={(e) => e.stopPropagation()}>
+            <button
+              type="button"
+              className="rate-limit-modal-close"
+              onClick={() => setShowHowToHelp(false)}
+              aria-label="Close"
+            >
+              ×
+            </button>
+            <h3 className="rate-limit-modal-title">How can I help?</h3>
+            <p className="rate-limit-modal-text">
+              StravaStalker runs on Strava premium accounts — they're the only ones that can read the
+              public data this site relies on, and Strava rate-limits each one. If you have a premium
+              account, sharing your session cookie keeps the site alive. It's used in rotation with
+              other accounts, only to read public activity data.
+            </p>
+            <ol className="how-to-help-steps">
+              <li>Go to strava.com in Google Chrome and log in to your premium account</li>
+              <li>Right-click anywhere → "Inspect" (or Ctrl/Cmd+Shift+I)</li>
+              <li>Open the "Application" tab in the developer tools</li>
+              <li>In the left panel, expand "Cookies" and click "https://www.strava.com"</li>
+              <li>In the filter box, type "strava4"</li>
+              <li>Click the "_strava4_session" row and copy the entire cookie value</li>
+              <li>
+                Email it to <a href="mailto:wyattsullivan02@gmail.com">wyattsullivan02@gmail.com</a> or
+                text it to <a href="sms:3076992974">307-699-2974</a>
+              </li>
+            </ol>
+            <p className="rate-limit-modal-text how-to-help-footnote">
+              Thank you — every cookie noticeably improves how much of each day we can capture.
             </p>
           </div>
         </div>
@@ -1474,6 +1614,16 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
         }}
       >
         How does it work?
+      </button>
+      <button
+        type="button"
+        className="rate-limit-help-button"
+        onClick={() => {
+          trackEvent('open_how_to_help');
+          setShowHowToHelp(true);
+        }}
+      >
+        How can I help?
       </button>
       <button
         type="button"
