@@ -774,25 +774,35 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
       span = Math.min(90, Math.max(28, Math.ceil(diff / 7) * 7));
     }
 
+    // GitHub-style alignment: start on the Sunday on/before the window start,
+    // so columns are real calendar weeks and rows are weekdays.
+    const start = new Date();
+    start.setDate(start.getDate() - (span - 1));
+    start.setDate(start.getDate() - start.getDay());
+
     const days = [];
-    for (let i = span - 1; i >= 0; i--) {
-      const dt = new Date();
-      dt.setDate(dt.getDate() - i);
+    const today = new Date();
+    for (let dt = new Date(start); dt <= today; dt.setDate(dt.getDate() + 1)) {
       const key = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
       const label = dt.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
       days.push({ key, label, hits: hitsByDay[key] || 0 });
     }
     return (
-      <div className="hit-grid" aria-label={`Skier activity, last ${span} days`}>
-        {days.map((d) => (
-          <span
-            key={d.key}
-            className={`hit-cell${d.hits > 0 ? ' hit-cell-active' : ''}`}
-            title={`${d.label} — ${d.hits} skier${d.hits === 1 ? '' : 's'}`}
-            style={{ background: hitColor(d.hits) }}
-            onClick={d.hits > 0 ? () => handleRouteDateClick(entry.route, d.key) : undefined}
-          />
-        ))}
+      <div className="hit-grid-wrap">
+        <div className="hit-grid-daylabels" aria-hidden="true">
+          <span></span><span>M</span><span></span><span>W</span><span></span><span>F</span><span></span>
+        </div>
+        <div className="hit-grid" aria-label={`Skier activity since ${days[0]?.label}`}>
+          {days.map((d) => (
+            <span
+              key={d.key}
+              className={`hit-cell${d.hits > 0 ? ' hit-cell-active' : ''}`}
+              data-tip={`${d.label} — ${d.hits} skier${d.hits === 1 ? '' : 's'}`}
+              style={{ background: hitColor(d.hits) }}
+              onClick={d.hits > 0 ? () => handleRouteDateClick(entry.route, d.key) : undefined}
+            />
+          ))}
+        </div>
       </div>
     );
   };
