@@ -270,31 +270,39 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
     setRouteFilter('');
   }, [place, activity, date]);
 
-  // Photo firehose: recent photos across all routes, fetched when opened
+  // Photo firehose: pages of ~100, back as far as the reports go
   useEffect(() => {
     setPhotoWall(null);
   }, [place, activity]);
 
-  useEffect(() => {
-    if (!showPhotoWall) return undefined;
-    trackEvent('open_photo_wall', { place, activity });
-    if (photoWall) return undefined;
-    let cancelled = false;
+  const fetchPhotoPage = (before) => {
     setPhotoWallLoading(true);
     axios
-      .get(`${API_BASE_URL}/api/photos/${encodeURIComponent(place)}/${encodeURIComponent(activity)}?days=7`)
+      .get(
+        `${API_BASE_URL}/api/photos/${encodeURIComponent(place)}/${encodeURIComponent(activity)}` +
+          (before ? `?before=${before}` : '')
+      )
       .then((res) => {
-        if (!cancelled) setPhotoWall(Array.isArray(res.data?.photos) ? res.data.photos : []);
+        const incoming = Array.isArray(res.data?.photos) ? res.data.photos : [];
+        setPhotoWall((prev) => {
+          const existing = new Set((prev?.photos || []).map((p) => p.photo));
+          return {
+            photos: [...(prev?.photos || []), ...incoming.filter((p) => !existing.has(p.photo))],
+            nextBefore: res.data?.nextBefore || null,
+          };
+        });
       })
       .catch(() => {
-        if (!cancelled) setPhotoWall([]);
+        setPhotoWall((prev) => prev || { photos: [], nextBefore: null });
       })
-      .finally(() => {
-        if (!cancelled) setPhotoWallLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
+      .finally(() => setPhotoWallLoading(false));
+  };
+
+  useEffect(() => {
+    if (!showPhotoWall) return;
+    trackEvent('open_photo_wall', { place, activity });
+    if (!photoWall) fetchPhotoPage();
+    // eslint-disable-next-line
   }, [showPhotoWall]);
 
   // Admin dashboard (owner emails only)
@@ -1133,14 +1141,16 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
             >
               ×
             </button>
-            <h3 className="rate-limit-modal-title">Last 7 days — {place}</h3>
-            {photoWallLoading && <p className="rate-limit-modal-text">Loading…</p>}
-            {!photoWallLoading && photoWall && photoWall.length === 0 && (
-              <p className="rate-limit-modal-text">No photos in the last week.</p>
+            <h3 className="rate-limit-modal-title">Photos — {place}</h3>
+            {photoWallLoading && (!photoWall || photoWall.photos.length === 0) && (
+              <p className="rate-limit-modal-text">Loading…</p>
             )}
-            {!photoWallLoading && photoWall && photoWall.length > 0 && (
+            {!photoWallLoading && photoWall && photoWall.photos.length === 0 && (
+              <p className="rate-limit-modal-text">No photos found.</p>
+            )}
+            {photoWall && photoWall.photos.length > 0 && (
               <div className="photo-wall-grid">
-                {photoWall.map((p) => (
+                {photoWall.photos.map((p) => (
                   <figure key={p.photo} className="photo-wall-item">
                     <img
                       src={p.photo}
@@ -1164,6 +1174,16 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
                   </figure>
                 ))}
               </div>
+            )}
+            {photoWall?.nextBefore && (
+              <button
+                type="button"
+                className="feature-request-send photo-wall-more"
+                disabled={photoWallLoading}
+                onClick={() => fetchPhotoPage(photoWall.nextBefore)}
+              >
+                {photoWallLoading ? 'Loading…' : 'Load older photos'}
+              </button>
             )}
           </div>
         </div>
