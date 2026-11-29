@@ -1111,7 +1111,12 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
                   </p>
                   <ul className="all-routes-list">
                     {[...allRoutesData]
-                      .sort((a, b) => (isStarred(b.route) ? 1 : 0) - (isStarred(a.route) ? 1 : 0))
+                      // Starred floats to top only when the route has activity;
+                      // a starred-but-dead route stays put in the list
+                      .sort((a, b) => {
+                        const pinned = (e) => (isStarred(e.route) && e.dates.length > 0 ? 1 : 0);
+                        return pinned(b) - pinned(a);
+                      })
                       .map((entry) => (
                       <li
                         key={entry.route}
