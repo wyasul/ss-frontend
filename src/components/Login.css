@@ -117,3 +117,13 @@
     margin-top: 10px;
     font-size: 0.9em;
   }
+.info-message {
+  color: #8fe08f;
+  background: rgba(60, 160, 60, 0.12);
+  border: 1px solid rgba(120, 220, 120, 0.4);
+  border-radius: 8px;
+  padding: 8px 12px;
+  margin: 8px 0;
+  font-size: 0.9em;
+  text-align: center;
+}

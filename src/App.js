@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { auth } from "./firebase";
-import { onAuthStateChanged } from "firebase/auth";
+import { onAuthStateChanged, sendEmailVerification, signOut } from "firebase/auth";
 import Login from "./components/Login";
 import Report from "./components/Report";
 import "./App.css";
@@ -36,6 +36,7 @@ const App = () => {
   const [loading, setLoading] = useState(false);
   const [isMobile, setIsMobile] = useState(false);
   const [user, setUser] = useState(null);
+  const [unverifiedUser, setUnverifiedUser] = useState(null);
   const [showLastSkied, setShowLastSkied] = useState(false);
   const [showAllRoutes, setShowAllRoutes] = useState(false);
   const [showPhotoWall, setShowPhotoWall] = useState(false);
@@ -90,10 +91,17 @@ const App = () => {
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (authUser) => {
-      if (authUser) {
+      // Password accounts must verify their email; Google/OAuth are already verified.
+      // emailVerified is true for providers that vouch for the address.
+      if (authUser && !authUser.emailVerified) {
+        setUser(null);
+        setUnverifiedUser(authUser);
+      } else if (authUser) {
+        setUnverifiedUser(null);
         setUser(authUser);
         identifyUser(authUser.uid, authUser.email);
       } else {
+        setUnverifiedUser(null);
         setUser(null);
       }
     });
@@ -153,6 +161,31 @@ const App = () => {
     setShowHelpModal(false);
     setTimeout(() => setHelpModalVisible(false), 200); // match CSS transition
   };
+
+  if (unverifiedUser) {
+    return (
+      <div className="verify-email-screen">
+        <h1>Verify your email</h1>
+        <p>
+          We sent a verification link to <strong>{unverifiedUser.email}</strong>. Click it, then sign
+          in again. (Check your spam folder.)
+        </p>
+        <div className="verify-email-actions">
+          <button
+            type="button"
+            onClick={() => {
+              sendEmailVerification(unverifiedUser).catch(() => {});
+            }}
+          >
+            Resend link
+          </button>
+          <button type="button" onClick={() => signOut(auth)}>
+            Back to sign in
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   if (!user) {
     return <Login />;

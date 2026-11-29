@@ -4015,3 +4015,45 @@ body, html {
 .how-to-help-warning li {
   margin-bottom: 4px;
 }
+
+.verify-email-screen {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 24px;
+  color: #ffffff;
+}
+
+.verify-email-screen h1 {
+  color: #f16f0b;
+}
+
+.verify-email-screen p {
+  max-width: 440px;
+  line-height: 1.5;
+}
+
+.verify-email-actions {
+  display: flex;
+  gap: 12px;
+  margin-top: 18px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.verify-email-actions button {
+  padding: 10px 20px;
+  border-radius: 12px;
+  font-weight: bold;
+  cursor: pointer;
+  color: #f16f0b;
+  background: rgba(0, 0, 0, 0.5);
+  border: 1px solid rgba(241, 111, 11, 0.5);
+}
+
+.verify-email-actions button:hover {
+  background: rgba(0, 0, 0, 0.65);
+}

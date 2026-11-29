@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { auth, provider, db } from "../firebase";
-import { signInWithPopup, createUserWithEmailAndPassword, signInWithEmailAndPassword } from "firebase/auth";
+import { signInWithPopup, createUserWithEmailAndPassword, signInWithEmailAndPassword, sendEmailVerification, signOut } from "firebase/auth";
 import { doc, setDoc, getDoc } from "firebase/firestore";
 import { FaGoogle } from "react-icons/fa"; // Import the Google icon
 import "./Login.css";
@@ -10,6 +10,7 @@ const Login = () => {
   const [password, setPassword] = useState("");
   const [isSignUp, setIsSignUp] = useState(false);
   const [error, setError] = useState("");
+  const [info, setInfo] = useState("");
 
   useEffect(() => {
     const handleKeyDown = (event) => {
@@ -57,6 +58,7 @@ const Login = () => {
 
   const handleEmailAuth = async () => {
     setError("");  // Reset error message
+    setInfo("");
     try {
       if (isSignUp) {
         const result = await createUserWithEmailAndPassword(auth, email, password);
@@ -70,10 +72,23 @@ const Login = () => {
           lastLogin: new Date()
         });
 
-        console.log("User signed up and data stored in Firestore:", user);
+        // Require a verified email before the account can be used
+        await sendEmailVerification(user);
+        await signOut(auth);
+        setIsSignUp(false);
+        setPassword("");
+        setInfo("Account created! Check your email for a verification link, then sign in.");
+        console.log("User signed up; verification email sent");
       } else {
         const result = await signInWithEmailAndPassword(auth, email, password);
         const user = result.user;
+
+        if (!user.emailVerified) {
+          await sendEmailVerification(user).catch(() => {});
+          await signOut(auth);
+          setError("Please verify your email first. We just sent you a new verification link.");
+          return;
+        }
 
         const userDocRef = doc(db, "users", user.uid);
         await setDoc(userDocRef, {
@@ -84,7 +99,13 @@ const Login = () => {
       }
     } catch (error) {
       console.error("Error during email authentication:", error);
-      setError("Invalid email or password. Please try again.");
+      if (error.code === 'auth/email-already-in-use') {
+        setError("That email is already registered. Try signing in instead.");
+      } else if (error.code === 'auth/weak-password') {
+        setError("Password should be at least 6 characters.");
+      } else {
+        setError("Invalid email or password. Please try again.");
+      }
     }
   };
 
@@ -114,6 +135,7 @@ const Login = () => {
             onKeyDown={(e) => e.key === "Enter" && handleEmailAuth()}
           />
           {error && <div className="error-message">{error}</div>}
+          {info && <div className="info-message">{info}</div>}
           <button onClick={handleEmailAuth} className="auth-button">
             {isSignUp ? "Sign Up" : "Sign In"}
           </button>
