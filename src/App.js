@@ -28,6 +28,55 @@ const urlDate = /^\d{4}-\d{2}-\d{2}$/.test(urlParams.get('date') || '') ? urlPar
 
 const DANGER_LABELS = { '-1': 'No rating', 1: 'Low', 2: 'Moderate', 3: 'Considerable', 4: 'High', 5: 'Extreme' };
 
+const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+// Dark → light orange ramp; busier = brighter. 0 skiers = faint slate.
+const skierColor = (n) =>
+  n <= 0 ? 'rgba(255,255,255,0.06)'
+  : n < 3 ? '#7a3b05'
+  : n < 6 ? '#9c4e08'
+  : n < 10 ? '#c7620c'
+  : n < 15 ? '#e8760f'
+  : n < 21 ? '#f58a2a'
+  : n < 30 ? '#ff9e4d'
+  : '#ffb673';
+
+// Rectangular grid date picker: fixed 7 rows, column-major, newest bottom-right.
+const CalendarPicker = ({ byDay, selected, onSelect, weeks = 14 }) => {
+  const ROWS = 7;
+  const total = weeks * ROWS;
+  const today = new Date();
+
+  const days = [];
+  for (let i = total - 1; i >= 0; i--) {
+    const d = new Date(today);
+    d.setDate(d.getDate() - i);
+    const key = ymd(d);
+    days.push({ key, skiers: byDay[key]?.skiers || 0, label: d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) });
+  }
+
+  const cols = [];
+  for (let i = 0; i < days.length; i += ROWS) cols.push(days.slice(i, i + ROWS));
+
+  return (
+    <div className="cal-grid">
+      {cols.map((col, ci) => (
+        <div key={ci} className="cal-col">
+          {col.map((d) => (
+            <button
+              key={d.key}
+              type="button"
+              className={`cal-cell${d.key === selected ? ' cal-cell-selected' : ''}${d.skiers > 0 ? ' cal-cell-active' : ''}`}
+              style={{ background: skierColor(d.skiers) }}
+              data-tip={`${d.label} — ${d.skiers} skier${d.skiers === 1 ? '' : 's'}`}
+              onClick={() => onSelect(d.key)}
+            />
+          ))}
+        </div>
+      ))}
+    </div>
+  );
+};
+
 const App = () => {
   const [activity, setActivity] = useState(urlActivity || "backcountry ski");
   const [place, setPlace] = useState(urlPlace || "Salt Lake City, UT");
@@ -37,6 +86,8 @@ const App = () => {
   const [isMobile, setIsMobile] = useState(false);
   const [user, setUser] = useState(null);
   const [unverifiedUser, setUnverifiedUser] = useState(null);
+  const [calendar, setCalendar] = useState({});
+  const honoredUrlDate = React.useRef(Boolean(urlDate));
   const [showLastSkied, setShowLastSkied] = useState(false);
   const [showAllRoutes, setShowAllRoutes] = useState(false);
   const [showPhotoWall, setShowPhotoWall] = useState(false);
@@ -73,6 +124,29 @@ const App = () => {
     const params = new URLSearchParams({ place, activity, date });
     window.history.replaceState(null, '', `${window.location.pathname}?${params.toString()}`);
   }, [place, activity, date]);
+
+  // Activity calendar for the grid picker; default to the latest day with data
+  useEffect(() => {
+    let cancelled = false;
+    fetch(`${API_BASE_URL}/api/activity-calendar/${encodeURIComponent(place)}/${encodeURIComponent(activity)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (cancelled || !data?.days) return;
+        const byDay = {};
+        data.days.forEach((d) => { byDay[d.date] = d; });
+        setCalendar(byDay);
+        const latest = data.days.length ? data.days[data.days.length - 1].date : null;
+        if (!latest) return;
+        // Honor a deep-linked date once; otherwise snap to the newest day with data
+        if (honoredUrlDate.current && urlDate && byDay[urlDate]) {
+          honoredUrlDate.current = false;
+        } else {
+          setDate(latest);
+        }
+      })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [place, activity]);
 
   // Today's avalanche forecast for the selected place (cached server-side)
   useEffect(() => {
@@ -399,17 +473,28 @@ const App = () => {
             </div>
           </div>
         </div>
-        <div className="date-select">
-          <input
-            type="date"
-            value={date}
-            onChange={handleDateChange}
-            disabled={loading}
-          />
-          {isSelectedDateYesterday && (
-            <div className="date-relative-label">(yesterday)</div>
-          )}
-        </div>
+        {isMobile ? (
+          <div className="date-select">
+            <input
+              type="date"
+              value={date}
+              onChange={handleDateChange}
+              disabled={loading}
+            />
+            {isSelectedDateYesterday && (
+              <div className="date-relative-label">(yesterday)</div>
+            )}
+          </div>
+        ) : (
+          <div className="cal-picker-wrap">
+            <div className="cal-selected-label">
+              {date ? moment(date).format('ddd, MMM D, YYYY') : 'Select a day'}
+              {isSelectedDateYesterday && <span className="cal-yesterday"> · yesterday</span>}
+            </div>
+            <CalendarPicker byDay={calendar} selected={date} onSelect={(d) => !loading && setDate(d)} />
+            <div className="cal-hint">Tap a day · brighter = busier · newest on the right</div>
+          </div>
+        )}
         <div className="cta-row">
           <button
             type="button"
