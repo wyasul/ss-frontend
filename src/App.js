@@ -29,22 +29,25 @@ const urlDate = /^\d{4}-\d{2}-\d{2}$/.test(urlParams.get('date') || '') ? urlPar
 const DANGER_LABELS = { '-1': 'No rating', 1: 'Low', 2: 'Moderate', 3: 'Considerable', 4: 'High', 5: 'Extreme' };
 
 const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-// Dark → light orange ramp; busier = brighter. 0 skiers = faint slate.
-const skierColor = (n) =>
-  n <= 0 ? 'rgba(255,255,255,0.06)'
-  : n < 3 ? '#7a3b05'
-  : n < 6 ? '#9c4e08'
-  : n < 10 ? '#c7620c'
-  : n < 15 ? '#e8760f'
-  : n < 21 ? '#f58a2a'
-  : n < 30 ? '#ff9e4d'
-  : '#ffb673';
+// Continuous scale relative to the busiest day in view. The extremes come from
+// hue (deep red-orange → warm yellow-orange) and opacity (translucent → solid),
+// not brightness — so quiet days read faint & reddish, busy days bold & golden.
+const skierColor = (n, max) => {
+  if (n <= 0) return 'rgba(255,255,255,0.06)';
+  const t = max > 0 ? Math.pow(n / max, 0.7) : 0;
+  const r = Math.round(201 + 54 * t); // 201 → 255
+  const g = Math.round(66 + 106 * t); // 66 → 172
+  const b = Math.round(18 + 12 * t);  // 18 → 30
+  const a = (0.4 + 0.6 * t).toFixed(2); // 0.40 → 1.00
+  return `rgba(${r},${g},${b},${a})`;
+};
 
 // Rectangular grid date picker: fixed 7 rows, column-major, newest bottom-right.
 const CalendarPicker = ({ byDay, selected, onSelect, weeks = 14 }) => {
   const ROWS = 7;
   const total = weeks * ROWS;
   const today = new Date();
+  const maxSkiers = Math.max(1, ...Object.values(byDay).map((d) => d.skiers || 0));
 
   const days = [];
   for (let i = total - 1; i >= 0; i--) {
@@ -66,7 +69,7 @@ const CalendarPicker = ({ byDay, selected, onSelect, weeks = 14 }) => {
               key={d.key}
               type="button"
               className={`cal-cell${d.key === selected ? ' cal-cell-selected' : ''}${d.skiers > 0 ? ' cal-cell-active' : ''}`}
-              style={{ background: skierColor(d.skiers) }}
+              style={{ background: skierColor(d.skiers, maxSkiers) }}
               data-tip={`${d.label} — ${d.skiers} skier${d.skiers === 1 ? '' : 's'}`}
               onClick={() => onSelect(d.key)}
             />

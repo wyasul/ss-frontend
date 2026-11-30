@@ -4087,8 +4087,7 @@ body, html {
 .cal-grid {
   display: flex;
   gap: 3px;
-  max-width: 100%;
-  overflow-x: auto;
+  overflow: visible;
   padding: 4px 2px;
 }
 
@@ -4126,18 +4125,19 @@ body, html {
 .cal-cell[data-tip]:hover::after {
   content: attr(data-tip);
   position: absolute;
-  bottom: 20px;
+  bottom: 22px;
   left: 50%;
   transform: translateX(-50%);
   background: rgba(0, 0, 0, 0.95);
   color: #fff;
-  border: 1px solid rgba(241, 111, 11, 0.5);
-  padding: 3px 9px;
+  border: 1px solid rgba(241, 111, 11, 0.6);
+  padding: 4px 10px;
   border-radius: 7px;
   font-size: 11px;
   white-space: nowrap;
-  z-index: 20;
+  z-index: 50;
   pointer-events: none;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
 }
 
 .cal-hint {
