@@ -142,6 +142,7 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
   const [adminStats, setAdminStats] = useState(null);
   const [adminError, setAdminError] = useState(null);
   const [adminTopUsers, setAdminTopUsers] = useState(null);
+  const [adminFeatureUsage, setAdminFeatureUsage] = useState(null);
   const [segForm, setSegForm] = useState({ place: 'Salt Lake City, UT', activity: 'backcountry ski', route: '', segmentId: '' });
   const [segCatalog, setSegCatalog] = useState(null); // existing routes for the selected place
   const [segStatus, setSegStatus] = useState(null);
@@ -309,6 +310,33 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
     // eslint-disable-next-line
   }, [showPhotoWall]);
 
+  // Friendly labels for the admin feature-usage table
+  const EVENT_LABELS = {
+    view_report: 'Report viewed (main page)',
+    select_route: 'Opened a route',
+    select_mega_map: 'Opened Mega Map',
+    open_all_routes: 'All routes menu',
+    open_last_skied: 'When was it last skied',
+    open_photo_wall: 'All photos',
+    show_heatmap: '1-week heatmap',
+    click_strava_activity: 'Clicked through to Strava',
+    select_last_skied_route: 'Jumped via last-skied',
+    select_all_routes_date: 'Jumped via all-routes grid',
+    select_place: 'Changed place',
+    select_activity: 'Changed activity',
+    select_date: 'Changed date',
+    open_how_it_works: 'Opened "How does it work"',
+    open_how_to_help: 'Opened "How can I help"',
+    open_rate_limit_info: 'Opened rate-limit info',
+    open_feature_request: 'Opened feature request',
+    submit_feature_request: 'Submitted feature request',
+    route_sound: 'Route sound played',
+    route_fart: 'Route sound played (legacy)',
+    star_route: 'Starred a route',
+    unstar_route: 'Unstarred a route',
+    route_sound_played: 'Route sound played',
+  };
+
   // Admin dashboard (owner emails only)
   const ADMIN_EMAILS = ['wyattsullivan02@gmail.com', 'wyatt.sullivan@synopticdata.com'];
   const isAdmin = ADMIN_EMAILS.includes(String(submitterEmail || '').toLowerCase());
@@ -395,6 +423,20 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
             })
             .sort((a, b) => b.totalEvents - a.totalEvents || b.sessionCount - a.sessionCount);
           setAdminTopUsers(users);
+
+          // Sum per-user eventCounts maps into site-wide feature usage
+          const totals = {};
+          snap.docs.forEach((d) => {
+            const ec = d.data().eventCounts || {};
+            for (const [name, n] of Object.entries(ec)) {
+              totals[name] = (totals[name] || 0) + (Number(n) || 0);
+            }
+          });
+          setAdminFeatureUsage(
+            Object.entries(totals)
+              .map(([event, count]) => ({ event, count }))
+              .sort((a, b) => b.count - a.count)
+          );
         })
         .catch(() => setAdminTopUsers(null));
     });
@@ -1392,6 +1434,22 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
                   <p className="rate-limit-modal-text admin-seg-status">
                     {Object.keys(segCatalog).length} routes, {Object.values(segCatalog).reduce((s2, a) => s2 + a.length, 0)} segments in {segForm.place}.
                   </p>
+                )}
+                <h4>Feature usage (all users, all time)</h4>
+                {adminFeatureUsage && adminFeatureUsage.length > 0 ? (
+                  <table className="admin-table">
+                    <thead><tr><th>Feature</th><th>Total opens/uses</th></tr></thead>
+                    <tbody>
+                      {adminFeatureUsage.map((f) => (
+                        <tr key={f.event}>
+                          <td>{EVENT_LABELS[f.event] || f.event}</td>
+                          <td>{f.count.toLocaleString()}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                ) : (
+                  <p className="rate-limit-modal-text">No feature usage recorded yet.</p>
                 )}
                 <h4>Users ({adminTopUsers ? adminTopUsers.length : 0})</h4>
                 {adminTopUsers ? (
