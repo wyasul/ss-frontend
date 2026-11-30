@@ -93,6 +93,22 @@ const FEATURE_REQUEST_TO =
 const API_BASE_URL =
   process.env.REACT_APP_API_BASE_URL || 'https://stravastalker-05fece4b00b5.herokuapp.com';
 
+// Strava CloudFront photos end in "-WxH.jpg" and also serve ÷4 / ÷8 presets.
+// Full res is ~420KB; a ÷8 thumb is ~15KB. Use thumbs for tiles, full for the
+// lightbox. onError (below) falls back to full if a computed preset 404/403s.
+const thumbUrl = (url, div = 8) => {
+  if (typeof url !== 'string') return url;
+  const m = url.match(/^(.*)-(\d+)x(\d+)(\.[a-zA-Z]+)$/);
+  if (!m) return url;
+  const w = Math.round(Number(m[2]) / div);
+  const h = Math.round(Number(m[3]) / div);
+  if (!w || !h) return url;
+  return `${m[1]}-${w}x${h}${m[4]}`;
+};
+const onThumbError = (fullUrl) => (e) => {
+  if (e.target.src !== fullUrl) e.target.src = fullUrl; // graceful fallback
+};
+
 // "2026-11-22T07:00:00Z" (MST start-of-day) → "2026-11-22"
 const lastSkiedDateStr = (lastSkied) => String(lastSkied).slice(0, 10);
 
@@ -1274,9 +1290,10 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
                 {photoWall.photos.map((p) => (
                   <figure key={p.photo} className="photo-wall-item">
                     <img
-                      src={p.photo}
+                      src={thumbUrl(p.photo, 8)}
                       alt={p.route}
                       loading="lazy"
+                      onError={onThumbError(p.photo)}
                       onClick={() => setExpandedPhotoSrc(p.photo)}
                     />
                     <figcaption>
@@ -1883,9 +1900,10 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
         <FiMaximize2 size={16} aria-hidden />
       </button>
       <img
-        src={photo.photo}
+        src={thumbUrl(photo.photo, 4)}
         alt={`Photo ${k + 1}`}
         loading="lazy"
+        onError={onThumbError(photo.photo)}
         onClick={() => handleLinkClick(photo.activityUrl)}
       />
     </div>
@@ -1926,9 +1944,10 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
         <FiMaximize2 size={16} aria-hidden />
       </button>
       <img
-        src={photo.photo}
+        src={thumbUrl(photo.photo, 4)}
         alt={`Photo ${k + 1}`}
         loading="lazy"
+        onError={onThumbError(photo.photo)}
         onClick={() => handleLinkClick(photo.activityUrl)}
       />
     </div>
