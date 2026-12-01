@@ -4144,3 +4144,35 @@ body, html {
   font-size: 0.72em;
   color: rgba(255, 255, 255, 0.5);
 }
+
+.seg-map-block {
+  margin-top: 10px;
+}
+
+.seg-map-canvas {
+  width: 100%;
+  height: 360px;
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.seg-map-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  margin-top: 8px;
+  font-size: 0.78em;
+}
+
+.seg-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.seg-legend-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 1px solid rgba(0, 0, 0, 0.5);
+}

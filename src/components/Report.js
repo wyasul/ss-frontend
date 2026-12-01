@@ -2,6 +2,7 @@ import React, { useEffect, useLayoutEffect, useState, useRef, useMemo } from 're
 import axios from 'axios';
 import { FiMaximize2 } from 'react-icons/fi';
 import Map from './Map';
+import mapboxgl from 'mapbox-gl';
 import { isMobileDevice } from '../utils';
 import { trackEvent } from '../analytics';
 import { db } from '../firebase';
@@ -159,6 +160,10 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
   const [adminError, setAdminError] = useState(null);
   const [adminTopUsers, setAdminTopUsers] = useState(null);
   const [adminFeatureUsage, setAdminFeatureUsage] = useState(null);
+  const [segMap, setSegMap] = useState(null);
+  const [segMapLoading, setSegMapLoading] = useState(false);
+  const segMapContainer = useRef(null);
+  const segMapRef = useRef(null);
   const [segForm, setSegForm] = useState({ place: 'Salt Lake City, UT', activity: 'backcountry ski', route: '', segmentId: '' });
   const [segCatalog, setSegCatalog] = useState(null); // existing routes for the selected place
   const [segStatus, setSegStatus] = useState(null);
@@ -382,6 +387,68 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
     };
     // eslint-disable-next-line
   }, [showAdmin, adminStats, segForm.place, segForm.activity]);
+
+  // Stable color per route name (for the segment map markers + legend)
+  const routeColor = (name) => {
+    let h = 0;
+    for (let i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) % 360;
+    return `hsl(${h}, 75%, 55%)`;
+  };
+
+  const loadSegMap = () => {
+    setSegMapLoading(true);
+    setSegMap(null);
+    axios
+      .get(`${API_BASE_URL}/api/admin/segment-map/${encodeURIComponent(segForm.place)}/${encodeURIComponent(segForm.activity)}?key=${encodeURIComponent(adminKey)}`)
+      .then((res) => setSegMap(res.data))
+      .catch((e) => setSegStatus(`Map failed: ${e.response?.data?.error || e.message}`))
+      .finally(() => setSegMapLoading(false));
+  };
+
+  // Render the tracked segments onto a Mapbox map once data + container exist
+  useEffect(() => {
+    if (!segMap || !segMapContainer.current || segMap.located.length === 0) return;
+    const features = segMap.located.map((s) => ({
+      type: 'Feature',
+      properties: { route: s.route, id: s.id, color: routeColor(s.route) },
+      geometry: { type: 'Point', coordinates: [s.lng, s.lat] },
+    }));
+    const bounds = new mapboxgl.LngLatBounds();
+    features.forEach((f) => bounds.extend(f.geometry.coordinates));
+
+    if (segMapRef.current) segMapRef.current.remove();
+    const map = new mapboxgl.Map({
+      container: segMapContainer.current,
+      style: 'mapbox://styles/mapbox/satellite-streets-v12',
+      bounds,
+      fitBoundsOptions: { padding: 40 },
+    });
+    segMapRef.current = map;
+    map.on('load', () => {
+      map.addSource('segs', { type: 'geojson', data: { type: 'FeatureCollection', features } });
+      map.addLayer({
+        id: 'segs',
+        type: 'circle',
+        source: 'segs',
+        paint: {
+          'circle-radius': 6,
+          'circle-color': ['get', 'color'],
+          'circle-stroke-width': 1.5,
+          'circle-stroke-color': '#000',
+        },
+      });
+      map.on('click', 'segs', (e) => {
+        const p = e.features[0].properties;
+        new mapboxgl.Popup({ closeButton: false })
+          .setLngLat(e.lngLat)
+          .setHTML(`<div style="color:#111;font-size:12px"><b>${p.route}</b><br/>segment ${p.id}</div>`)
+          .addTo(map);
+      });
+      map.on('mouseenter', 'segs', () => { map.getCanvas().style.cursor = 'pointer'; });
+      map.on('mouseleave', 'segs', () => { map.getCanvas().style.cursor = ''; });
+    });
+    return () => { if (segMapRef.current) { segMapRef.current.remove(); segMapRef.current = null; } };
+  }, [segMap]);
 
   const submitAddSegment = () => {
     setSegStatus('Adding…');
@@ -1447,6 +1514,32 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
                   </button>
                 </div>
                 {segStatus && <p className="rate-limit-modal-text admin-seg-status">{segStatus}</p>}
+                <button
+                  type="button"
+                  className="feature-request-send"
+                  style={{ marginTop: 8 }}
+                  disabled={segMapLoading}
+                  onClick={loadSegMap}
+                >
+                  {segMapLoading ? 'Loading map…' : `Show tracked segments on map (${segForm.place})`}
+                </button>
+                {segMap && (
+                  <div className="seg-map-block">
+                    <p className="rate-limit-modal-text admin-seg-status">
+                      {segMap.located.length} of {segMap.segmentCount} segments located
+                      {segMap.unlocated.length > 0 && ` · ${segMap.unlocated.length} never scraped (no point yet)`}
+                    </p>
+                    <div ref={segMapContainer} className="seg-map-canvas" />
+                    <div className="seg-map-legend">
+                      {[...new Set(segMap.located.map((s) => s.route))].sort().map((r) => (
+                        <span key={r} className="seg-legend-item">
+                          <span className="seg-legend-dot" style={{ background: routeColor(r) }} />
+                          {r}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                )}
                 {segCatalog && (
                   <p className="rate-limit-modal-text admin-seg-status">
                     {Object.keys(segCatalog).length} routes, {Object.values(segCatalog).reduce((s2, a) => s2 + a.length, 0)} segments in {segForm.place}.
