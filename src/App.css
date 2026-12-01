@@ -4176,3 +4176,10 @@ body, html {
   border-radius: 50%;
   border: 1px solid rgba(0, 0, 0, 0.5);
 }
+
+.admin-seg-map-buttons {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}

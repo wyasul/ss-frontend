@@ -395,11 +395,11 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
     return `hsl(${h}, 75%, 55%)`;
   };
 
-  const loadSegMap = () => {
+  const loadSegMap = (locateAll = false) => {
     setSegMapLoading(true);
     setSegMap(null);
     axios
-      .get(`${API_BASE_URL}/api/admin/segment-map/${encodeURIComponent(segForm.place)}/${encodeURIComponent(segForm.activity)}?key=${encodeURIComponent(adminKey)}`)
+      .get(`${API_BASE_URL}/api/admin/segment-map/${encodeURIComponent(segForm.place)}/${encodeURIComponent(segForm.activity)}?key=${encodeURIComponent(adminKey)}${locateAll ? '&locateAll=1' : ''}`)
       .then((res) => setSegMap(res.data))
       .catch((e) => setSegStatus(`Map failed: ${e.response?.data?.error || e.message}`))
       .finally(() => setSegMapLoading(false));
@@ -410,7 +410,7 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
     if (!segMap || !segMapContainer.current || segMap.located.length === 0) return;
     const features = segMap.located.map((s) => ({
       type: 'Feature',
-      properties: { route: s.route, id: s.id, color: routeColor(s.route) },
+      properties: { route: s.route, id: s.id, color: routeColor(s.route), fromStrava: s.fromStrava ? 1 : 0 },
       geometry: { type: 'Point', coordinates: [s.lng, s.lat] },
     }));
     const bounds = new mapboxgl.LngLatBounds();
@@ -432,16 +432,18 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
         source: 'segs',
         paint: {
           'circle-radius': 6,
-          'circle-color': ['get', 'color'],
+          // never-skied (Strava-located) segments show hollow/white to stand apart
+          'circle-color': ['case', ['==', ['get', 'fromStrava'], 1], '#ffffff', ['get', 'color']],
+          'circle-opacity': ['case', ['==', ['get', 'fromStrava'], 1], 0.55, 1],
           'circle-stroke-width': 1.5,
-          'circle-stroke-color': '#000',
+          'circle-stroke-color': ['case', ['==', ['get', 'fromStrava'], 1], ['get', 'color'], '#000'],
         },
       });
       map.on('click', 'segs', (e) => {
         const p = e.features[0].properties;
         new mapboxgl.Popup({ closeButton: false })
           .setLngLat(e.lngLat)
-          .setHTML(`<div style="color:#111;font-size:12px"><b>${p.route}</b><br/>segment ${p.id}</div>`)
+          .setHTML(`<div style="color:#111;font-size:12px"><b>${p.route}</b><br/>segment ${p.id}${Number(p.fromStrava) ? ' · never skied' : ''}</div>`)
           .addTo(map);
       });
       map.on('mouseenter', 'segs', () => { map.getCanvas().style.cursor = 'pointer'; });
@@ -1514,15 +1516,25 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
                   </button>
                 </div>
                 {segStatus && <p className="rate-limit-modal-text admin-seg-status">{segStatus}</p>}
-                <button
-                  type="button"
-                  className="feature-request-send"
-                  style={{ marginTop: 8 }}
-                  disabled={segMapLoading}
-                  onClick={loadSegMap}
-                >
-                  {segMapLoading ? 'Loading map…' : `Show tracked segments on map (${segForm.place})`}
-                </button>
+                <div className="admin-seg-map-buttons">
+                  <button
+                    type="button"
+                    className="feature-request-send"
+                    disabled={segMapLoading}
+                    onClick={() => loadSegMap(false)}
+                  >
+                    {segMapLoading ? 'Loading map…' : `Show tracked segments (${segForm.place})`}
+                  </button>
+                  <button
+                    type="button"
+                    className="feature-request-send"
+                    disabled={segMapLoading}
+                    title="Fetches never-skied segment locations from Strava (cached permanently)"
+                    onClick={() => loadSegMap(true)}
+                  >
+                    + locate never-skied
+                  </button>
+                </div>
                 {segMap && (
                   <div className="seg-map-block">
                     <p className="rate-limit-modal-text admin-seg-status">
