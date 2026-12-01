@@ -4144,3 +4144,15 @@ body, html {
   font-size: 0.72em;
   color: rgba(255, 255, 255, 0.5);
 }
+
+.avy-rose {
+  width: 76px;
+  height: 76px;
+  flex-shrink: 0;
+}
+
+.avy-rose-dir {
+  font-size: 9px;
+  fill: rgba(255, 255, 255, 0.7);
+  font-weight: bold;
+}

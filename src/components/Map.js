@@ -552,6 +552,24 @@ const Map = ({ polylines, mapId, activityInfo, photos, displayImages, setDisplay
     }
   };
 
+  // Privacy: a geotag far from the actual track is usually a house, parking
+  // lot, or trailhead — don't pin those on the map. ~0.6 km from any track point.
+  const PHOTO_MAX_KM_FROM_TRACK = 0.6;
+  const nearTrack = (lat, lng) => {
+    const cosLat = Math.cos((lat * Math.PI) / 180);
+    const maxDeg2 = (PHOTO_MAX_KM_FROM_TRACK / 111.32) ** 2;
+    for (const poly of polylines) {
+      if (!Array.isArray(poly)) continue;
+      for (const pt of poly) {
+        if (!Array.isArray(pt) || pt.length < 2) continue;
+        const dLat = pt[0] - lat;
+        const dLng = (pt[1] - lng) * cosLat;
+        if (dLat * dLat + dLng * dLng <= maxDeg2) return true;
+      }
+    }
+    return false;
+  };
+
   const updateMarkers = () => {
     // Remove existing markers
     markersRef.current.forEach(marker => marker.remove());
@@ -559,7 +577,7 @@ const Map = ({ polylines, mapId, activityInfo, photos, displayImages, setDisplay
 
     if (displayImages && photos.length > 0) {
       photos.forEach((photo) => {
-        if (photo.lat && photo.lng) {
+        if (photo.lat && photo.lng && nearTrack(photo.lat, photo.lng)) {
           const el = document.createElement('div');
           // Sizing/border live in CSS so the large map can render these as small
           // pins that grow back to full size on hover (polylines stay readable).
