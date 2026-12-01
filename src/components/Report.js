@@ -395,27 +395,49 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
     return `hsl(${h}, 75%, 55%)`;
   };
 
-  const loadSegMap = (locateAll = false) => {
+  const segPollRef = useRef(null);
+  const loadSegMap = () => {
     setSegMapLoading(true);
-    setSegMap(null);
     axios
-      .get(`${API_BASE_URL}/api/admin/segment-map/${encodeURIComponent(segForm.place)}/${encodeURIComponent(segForm.activity)}?key=${encodeURIComponent(adminKey)}${locateAll ? '&locateAll=1' : ''}`)
-      .then((res) => setSegMap(res.data))
+      .get(`${API_BASE_URL}/api/admin/segment-map/${encodeURIComponent(segForm.place)}/${encodeURIComponent(segForm.activity)}?key=${encodeURIComponent(adminKey)}`)
+      .then((res) => {
+        setSegMap(res.data);
+        // Keep fetching geometry for the remaining segments until none pending
+        if (res.data.pending > 0) {
+          segPollRef.current = setTimeout(loadSegMap, 1200);
+        }
+      })
       .catch((e) => setSegStatus(`Map failed: ${e.response?.data?.error || e.message}`))
       .finally(() => setSegMapLoading(false));
   };
 
+  // Auto-load the segment map when admin opens / place/activity changes
+  useEffect(() => {
+    if (!showAdmin || !isAdmin || !adminStats || !adminKey) return undefined;
+    setSegMap(null);
+    loadSegMap();
+    return () => { if (segPollRef.current) clearTimeout(segPollRef.current); };
+    // eslint-disable-next-line
+  }, [showAdmin, adminStats, segForm.place, segForm.activity]);
+
   // Render the tracked segments onto a Mapbox map once data + container exist
   useEffect(() => {
-    if (!segMap || !segMapContainer.current || segMap.located.length === 0) return;
-    const features = segMap.located.map((s) => ({
+    const segs = segMap?.segments || [];
+    if (!segMapContainer.current || segs.length === 0) return;
+    const features = segs.map((s) => ({
       type: 'Feature',
-      properties: { route: s.route, id: s.id, color: routeColor(s.route), fromStrava: s.fromStrava ? 1 : 0 },
-      geometry: { type: 'Point', coordinates: [s.lng, s.lat] },
+      properties: { route: s.route, id: s.id, color: routeColor(s.route) },
+      geometry: { type: 'LineString', coordinates: s.polyline.map((p) => [p[1], p[0]]) },
     }));
     const bounds = new mapboxgl.LngLatBounds();
-    features.forEach((f) => bounds.extend(f.geometry.coordinates));
+    features.forEach((f) => f.geometry.coordinates.forEach((c) => bounds.extend(c)));
+    const data = { type: 'FeatureCollection', features };
 
+    // Update the existing source (don't rebuild the whole map on each poll)
+    if (segMapRef.current && segMapRef.current.getSource('segs')) {
+      segMapRef.current.getSource('segs').setData(data);
+      return;
+    }
     if (segMapRef.current) segMapRef.current.remove();
     const map = new mapboxgl.Map({
       container: segMapContainer.current,
@@ -425,31 +447,26 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
     });
     segMapRef.current = map;
     map.on('load', () => {
-      map.addSource('segs', { type: 'geojson', data: { type: 'FeatureCollection', features } });
+      map.addSource('segs', { type: 'geojson', data });
       map.addLayer({
         id: 'segs',
-        type: 'circle',
+        type: 'line',
         source: 'segs',
-        paint: {
-          'circle-radius': 6,
-          // never-skied (Strava-located) segments show hollow/white to stand apart
-          'circle-color': ['case', ['==', ['get', 'fromStrava'], 1], '#ffffff', ['get', 'color']],
-          'circle-opacity': ['case', ['==', ['get', 'fromStrava'], 1], 0.55, 1],
-          'circle-stroke-width': 1.5,
-          'circle-stroke-color': ['case', ['==', ['get', 'fromStrava'], 1], ['get', 'color'], '#000'],
-        },
+        layout: { 'line-join': 'round', 'line-cap': 'round' },
+        paint: { 'line-color': ['get', 'color'], 'line-width': 3.5, 'line-opacity': 0.9 },
       });
       map.on('click', 'segs', (e) => {
         const p = e.features[0].properties;
         new mapboxgl.Popup({ closeButton: false })
           .setLngLat(e.lngLat)
-          .setHTML(`<div style="color:#111;font-size:12px"><b>${p.route}</b><br/>segment ${p.id}${Number(p.fromStrava) ? ' · never skied' : ''}</div>`)
+          .setHTML(`<div style="color:#111;font-size:12px"><b>${p.route}</b><br/>segment ${p.id}</div>`)
           .addTo(map);
       });
       map.on('mouseenter', 'segs', () => { map.getCanvas().style.cursor = 'pointer'; });
       map.on('mouseleave', 'segs', () => { map.getCanvas().style.cursor = ''; });
     });
     return () => { if (segMapRef.current) { segMapRef.current.remove(); segMapRef.current = null; } };
+    // eslint-disable-next-line
   }, [segMap]);
 
   const submitAddSegment = () => {
@@ -1516,34 +1533,16 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
                   </button>
                 </div>
                 {segStatus && <p className="rate-limit-modal-text admin-seg-status">{segStatus}</p>}
-                <div className="admin-seg-map-buttons">
-                  <button
-                    type="button"
-                    className="feature-request-send"
-                    disabled={segMapLoading}
-                    onClick={() => loadSegMap(false)}
-                  >
-                    {segMapLoading ? 'Loading map…' : `Show tracked segments (${segForm.place})`}
-                  </button>
-                  <button
-                    type="button"
-                    className="feature-request-send"
-                    disabled={segMapLoading}
-                    title="Fetches never-skied segment locations from Strava (cached permanently)"
-                    onClick={() => loadSegMap(true)}
-                  >
-                    + locate never-skied
-                  </button>
-                </div>
+                <h4>Tracked segments — {segForm.place}</h4>
                 {segMap && (
                   <div className="seg-map-block">
                     <p className="rate-limit-modal-text admin-seg-status">
-                      {segMap.located.length} of {segMap.segmentCount} segments located
-                      {segMap.unlocated.length > 0 && ` · ${segMap.unlocated.length} never scraped (no point yet)`}
+                      {segMap.mapped} of {segMap.segmentCount} segments mapped
+                      {segMap.pending > 0 ? ` · fetching ${segMap.pending} more from Strava…` : ' · complete'}
                     </p>
                     <div ref={segMapContainer} className="seg-map-canvas" />
                     <div className="seg-map-legend">
-                      {[...new Set(segMap.located.map((s) => s.route))].sort().map((r) => (
+                      {[...new Set((segMap.segments || []).map((s) => s.route))].sort().map((r) => (
                         <span key={r} className="seg-legend-item">
                           <span className="seg-legend-dot" style={{ background: routeColor(r) }} />
                           {r}
