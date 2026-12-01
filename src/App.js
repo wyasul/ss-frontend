@@ -27,56 +27,6 @@ const urlActivity = VALID_ACTIVITIES.includes(urlParams.get('activity')) ? urlPa
 const urlDate = /^\d{4}-\d{2}-\d{2}$/.test(urlParams.get('date') || '') ? urlParams.get('date') : null;
 
 const DANGER_LABELS = { '-1': 'No rating', 1: 'Low', 2: 'Moderate', 3: 'Considerable', 4: 'High', 5: 'Extreme' };
-const DANGER_FILL = { '-1': '#8a8a8a', 0: '#8a8a8a', 1: '#53ba46', 2: '#ffe04b', 3: '#f6901e', 4: '#ec1c24', 5: '#1a1a1a' };
-
-// Aspect/elevation avalanche rose. 8 aspects × 3 elevation rings; segments with
-// an avalanche problem are shaded by that band's danger color.
-const AVY_ASPECTS = ['n', 'ne', 'e', 'se', 's', 'sw', 'w', 'nw'];
-const AvyRose = ({ rose, bands, dangerLevel }) => {
-  const set = new Set(rose || []);
-  const cx = 60, cy = 60;
-  const radii = { in: 12, btl: 28, tln: 44, alp: 58 }; // ring boundaries
-  const ringBounds = { btl: [radii.in, radii.btl], tln: [radii.btl, radii.tln], alp: [radii.tln, radii.alp] };
-  const pt = (r, deg) => {
-    const a = (deg * Math.PI) / 180;
-    return [cx + r * Math.sin(a), cy - r * Math.cos(a)];
-  };
-  const sector = (ri, ro, degA, degB) => {
-    const [x1, y1] = pt(ro, degA);
-    const [x2, y2] = pt(ro, degB);
-    const [x3, y3] = pt(ri, degB);
-    const [x4, y4] = pt(ri, degA);
-    return `M${x1},${y1} A${ro},${ro} 0 0 1 ${x2},${y2} L${x3},${y3} A${ri},${ri} 0 0 0 ${x4},${y4} Z`;
-  };
-  const cells = [];
-  AVY_ASPECTS.forEach((asp, i) => {
-    const degA = i * 45 - 22.5;
-    const degB = i * 45 + 22.5;
-    ['alp', 'tln', 'btl'].forEach((band) => {
-      const [ri, ro] = ringBounds[band];
-      const active = set.has(`${asp}_${band}`);
-      const lvl = bands?.[band]?.level ?? dangerLevel ?? -1;
-      cells.push(
-        <path
-          key={`${asp}_${band}`}
-          d={sector(ri, ro, degA, degB)}
-          fill={active ? DANGER_FILL[lvl] || '#f6901e' : 'rgba(255,255,255,0.07)'}
-          stroke="rgba(0,0,0,0.5)"
-          strokeWidth="0.75"
-        />
-      );
-    });
-  });
-  return (
-    <svg viewBox="0 0 120 120" className="avy-rose" role="img" aria-label="Avalanche danger rose">
-      {cells}
-      <text x="60" y="9" textAnchor="middle" className="avy-rose-dir">N</text>
-      <text x="114" y="63" textAnchor="middle" className="avy-rose-dir">E</text>
-      <text x="60" y="118" textAnchor="middle" className="avy-rose-dir">S</text>
-      <text x="6" y="63" textAnchor="middle" className="avy-rose-dir">W</text>
-    </svg>
-  );
-};
 
 const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 // Continuous scale relative to the busiest day in view. The extremes come from
@@ -591,11 +541,9 @@ const App = () => {
                 {' '}— {avy.zone} · {avy.source}
               </span>
             </div>
-            {avy.roseImage ? (
+            {avy.roseImage && (
               <img className="avy-rose-img" src={avy.roseImage} alt="UAC danger rose" />
-            ) : avy.rose && avy.rose.length > 0 ? (
-              <AvyRose rose={avy.rose} bands={avy.bands} dangerLevel={avy.dangerLevel} />
-            ) : null}
+            )}
           </a>
         )}
       </div>
