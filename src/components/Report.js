@@ -164,6 +164,9 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
   const [segMapLoading, setSegMapLoading] = useState(false);
   const segMapContainer = useRef(null);
   const segMapRef = useRef(null);
+  const [segAudit, setSegAudit] = useState(null);
+  const [segAuditLoading, setSegAuditLoading] = useState(false);
+  const segAuditPollRef = useRef(null);
   const [segForm, setSegForm] = useState({ place: 'Salt Lake City, UT', activity: 'backcountry ski', route: '', segmentId: '' });
   const [segCatalog, setSegCatalog] = useState(null); // existing routes for the selected place
   const [segStatus, setSegStatus] = useState(null);
@@ -478,6 +481,34 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
     if (segMapRef.current) { segMapRef.current.remove(); segMapRef.current = null; }
     return undefined;
   }, [showAdmin]);
+
+  const loadSegAudit = () => {
+    setSegAuditLoading(true);
+    axios
+      .get(`${API_BASE_URL}/api/admin/segment-audit/${encodeURIComponent(segForm.place)}/${encodeURIComponent(segForm.activity)}?key=${encodeURIComponent(adminKey)}`)
+      .then((res) => {
+        setSegAudit(res.data);
+        if (res.data.pending > 0 && !res.data.rateLimited) {
+          segAuditPollRef.current = setTimeout(loadSegAudit, 1500);
+        }
+      })
+      .catch((e) => setSegStatus(`Audit failed: ${e.response?.data?.error || e.message}`))
+      .finally(() => setSegAuditLoading(false));
+  };
+  useEffect(() => () => { if (segAuditPollRef.current) clearTimeout(segAuditPollRef.current); }, []);
+
+  const removeDeadSegments = () => {
+    const ids = segAudit?.deadIds || [];
+    if (ids.length === 0) return;
+    if (!window.confirm(`Remove ${ids.length} dead segment(s) from the catalog?`)) return;
+    axios
+      .post(`${API_BASE_URL}/api/admin/remove-segments`, { key: adminKey, place: segForm.place, activity: segForm.activity, ids })
+      .then((res) => {
+        setSegStatus(`Removed ${res.data.removed} dead segment id(s).`);
+        setSegAudit((a) => a && { ...a, rows: a.rows.filter((r) => !r.dead), deadIds: [], segmentCount: a.segmentCount - res.data.removed });
+      })
+      .catch((e) => setSegStatus(`Remove failed: ${e.response?.data?.error || e.message}`));
+  };
 
   const submitAddSegment = () => {
     setSegStatus('Adding…');
@@ -1554,6 +1585,12 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
                           ? ` · ${segMap.pending} left (Strava rate-limited — reopen later to continue)`
                           : ` · fetching ${segMap.pending} more from Strava…`}
                     </p>
+                    {segMap.unavailable > 0 && (
+                      <p className="rate-limit-modal-text admin-seg-status" style={{ opacity: 0.75 }}>
+                        ⚠ {segMap.unavailable} dead segment ID{segMap.unavailable === 1 ? '' : 's'} (deleted/private on Strava):{' '}
+                        {(segMap.unavailableSegments || []).map((u) => `${u.route} #${u.id}`).join(', ')}
+                      </p>
+                    )}
                     {segMap.rateLimited && (
                       <button type="button" className="feature-request-send" onClick={loadSegMap} style={{ marginBottom: 8 }}>
                         Retry
@@ -1590,6 +1627,47 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
                   </table>
                 ) : (
                   <p className="rate-limit-modal-text">No feature usage recorded yet.</p>
+                )}
+                <h4>Segment audit (athletes all-time · dead detection)</h4>
+                <button
+                  type="button"
+                  className="feature-request-send"
+                  disabled={segAuditLoading}
+                  onClick={loadSegAudit}
+                  style={{ marginBottom: 8 }}
+                >
+                  {segAuditLoading ? 'Auditing…' : segAudit ? 'Refresh audit' : `Run segment audit (${segForm.place})`}
+                </button>
+                {segAudit && (
+                  <>
+                    <p className="rate-limit-modal-text admin-seg-status">
+                      {segAudit.audited} of {segAudit.segmentCount} audited
+                      {segAudit.pending === 0
+                        ? ' · complete'
+                        : segAudit.rateLimited
+                          ? ` · ${segAudit.pending} left (rate-limited; refresh later)`
+                          : ` · fetching ${segAudit.pending} more…`}
+                      {segAudit.deadIds.length > 0 && ` · ${segAudit.deadIds.length} dead`}
+                    </p>
+                    {segAudit.deadIds.length > 0 && (
+                      <button type="button" className="feature-request-send" onClick={removeDeadSegments} style={{ marginBottom: 8 }}>
+                        Remove {segAudit.deadIds.length} dead segment{segAudit.deadIds.length === 1 ? '' : 's'}
+                      </button>
+                    )}
+                    <table className="admin-table">
+                      <thead><tr><th>Route</th><th>Segment</th><th>Athletes</th><th></th></tr></thead>
+                      <tbody>
+                        {segAudit.rows.map((r) => (
+                          <tr key={r.id} style={r.dead ? { opacity: 0.6 } : undefined}>
+                            <td>{r.route}</td>
+                            <td>{r.id}</td>
+                            <td>{r.athletes.toLocaleString()}</td>
+                            <td>{r.dead ? '⚠ dead' : ''}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </>
                 )}
                 <h4>Users ({adminTopUsers ? adminTopUsers.length : 0})</h4>
                 {adminTopUsers ? (
