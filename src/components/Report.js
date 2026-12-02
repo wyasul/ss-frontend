@@ -9,9 +9,11 @@ import Hls from 'hls.js';
 // other browsers need hls.js. Autoplay muted + loop so they feel like live photos.
 const VideoTile = ({ src, poster, className, onClick }) => {
   const ref = useRef(null);
+  const [loading, setLoading] = useState(true);
   useEffect(() => {
     const video = ref.current;
     if (!video || !src) return undefined;
+    setLoading(true);
     let hls;
     if (video.canPlayType('application/vnd.apple.mpegurl')) {
       video.src = src; // Safari
@@ -23,17 +25,22 @@ const VideoTile = ({ src, poster, className, onClick }) => {
     return () => { if (hls) hls.destroy(); };
   }, [src]);
   return (
-    <video
-      ref={ref}
-      className={className}
-      poster={poster}
-      muted
-      loop
-      playsInline
-      autoPlay
-      preload="none"
-      onClick={onClick}
-    />
+    <span className="video-tile">
+      <video
+        ref={ref}
+        className={className}
+        poster={poster}
+        muted
+        loop
+        playsInline
+        autoPlay
+        preload="none"
+        onPlaying={() => setLoading(false)}
+        onCanPlay={() => setLoading(false)}
+        onClick={onClick}
+      />
+      {loading && <span className="video-spinner" aria-label="Loading video" />}
+    </span>
   );
 };
 import { isMobileDevice } from '../utils';
