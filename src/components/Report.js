@@ -2147,7 +2147,7 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
         aria-label="Expand photo"
         onClick={(e) => {
           e.stopPropagation();
-          setExpandedPhotoSrc(photo.photo);
+          setExpandedPhotoSrc(photo.type === "video" ? photo : photo.photo);
         }}
       >
         <FiMaximize2 size={16} aria-hidden />
@@ -2195,7 +2195,7 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
         aria-label="Expand photo"
         onClick={(e) => {
           e.stopPropagation();
-          setExpandedPhotoSrc(photo.photo);
+          setExpandedPhotoSrc(photo.type === "video" ? photo : photo.photo);
         }}
       >
         <FiMaximize2 size={16} aria-hidden />
