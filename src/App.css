@@ -4192,16 +4192,29 @@ body, html {
   width: 100%;
   height: 100%;
 }
-.photo-wall-item .video-tile { aspect-ratio: 1; }
-.photo-item video,
-.photo-wall-item video {
+/* Wall items have no fixed-height frame; make the tile a square and let the
+   video fill it absolutely so intrinsic (portrait) video can't stretch it. */
+.photo-wall-item .video-tile {
+  height: auto;
+  aspect-ratio: 1;
+}
+.photo-item video {
   width: 100%;
   height: 100%;
   object-fit: cover;
   display: block;
   cursor: zoom-in;
 }
-.photo-wall-item video { border-radius: 10px; }
+.photo-wall-item video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  cursor: zoom-in;
+  border-radius: 10px;
+}
 video.photo-lightbox-img { background: #000; width: auto; height: auto; }
 
 .video-tile {
