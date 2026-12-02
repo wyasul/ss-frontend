@@ -402,9 +402,10 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
       .get(`${API_BASE_URL}/api/admin/segment-map/${encodeURIComponent(segForm.place)}/${encodeURIComponent(segForm.activity)}?key=${encodeURIComponent(adminKey)}`)
       .then((res) => {
         setSegMap(res.data);
-        // Keep fetching geometry for the remaining segments until none pending
-        if (res.data.pending > 0) {
-          segPollRef.current = setTimeout(loadSegMap, 1200);
+        // Keep fetching until none pending — unless Strava rate-limited us, in
+        // which case stop and let the user retry later.
+        if (res.data.pending > 0 && !res.data.rateLimited) {
+          segPollRef.current = setTimeout(loadSegMap, 1500);
         }
       })
       .catch((e) => setSegStatus(`Map failed: ${e.response?.data?.error || e.message}`))
@@ -421,6 +422,8 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
   }, [showAdmin, adminStats, segForm.place, segForm.activity]);
 
   // Render the tracked segments onto a Mapbox map once data + container exist
+  const segDataRef = useRef({ type: 'FeatureCollection', features: [] });
+  const segFittedRef = useRef(false);
   useEffect(() => {
     const segs = segMap?.segments || [];
     if (!segMapContainer.current || segs.length === 0) return;
@@ -429,16 +432,17 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
       properties: { route: s.route, id: s.id, color: routeColor(s.route) },
       geometry: { type: 'LineString', coordinates: s.polyline.map((p) => [p[1], p[0]]) },
     }));
-    const bounds = new mapboxgl.LngLatBounds();
-    features.forEach((f) => f.geometry.coordinates.forEach((c) => bounds.extend(c)));
     const data = { type: 'FeatureCollection', features };
+    segDataRef.current = data;
 
-    // Update the existing source (don't rebuild the whole map on each poll)
-    if (segMapRef.current && segMapRef.current.getSource('segs')) {
-      segMapRef.current.getSource('segs').setData(data);
+    // Build the map once; afterwards just push new data to the source (no rebuild)
+    if (segMapRef.current) {
+      const src = segMapRef.current.getSource('segs');
+      if (src) src.setData(data);
       return;
     }
-    if (segMapRef.current) segMapRef.current.remove();
+    const bounds = new mapboxgl.LngLatBounds();
+    features.forEach((f) => f.geometry.coordinates.forEach((c) => bounds.extend(c)));
     const map = new mapboxgl.Map({
       container: segMapContainer.current,
       style: 'mapbox://styles/mapbox/satellite-streets-v12',
@@ -447,7 +451,7 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
     });
     segMapRef.current = map;
     map.on('load', () => {
-      map.addSource('segs', { type: 'geojson', data });
+      map.addSource('segs', { type: 'geojson', data: segDataRef.current });
       map.addLayer({
         id: 'segs',
         type: 'line',
@@ -465,9 +469,15 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
       map.on('mouseenter', 'segs', () => { map.getCanvas().style.cursor = 'pointer'; });
       map.on('mouseleave', 'segs', () => { map.getCanvas().style.cursor = ''; });
     });
-    return () => { if (segMapRef.current) { segMapRef.current.remove(); segMapRef.current = null; } };
     // eslint-disable-next-line
   }, [segMap]);
+
+  // Tear the segment map down only when the admin modal closes
+  useEffect(() => {
+    if (showAdmin) return undefined;
+    if (segMapRef.current) { segMapRef.current.remove(); segMapRef.current = null; }
+    return undefined;
+  }, [showAdmin]);
 
   const submitAddSegment = () => {
     setSegStatus('Adding…');
@@ -1538,8 +1548,17 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
                   <div className="seg-map-block">
                     <p className="rate-limit-modal-text admin-seg-status">
                       {segMap.mapped} of {segMap.segmentCount} segments mapped
-                      {segMap.pending > 0 ? ` · fetching ${segMap.pending} more from Strava…` : ' · complete'}
+                      {segMap.pending === 0
+                        ? ' · complete'
+                        : segMap.rateLimited
+                          ? ` · ${segMap.pending} left (Strava rate-limited — reopen later to continue)`
+                          : ` · fetching ${segMap.pending} more from Strava…`}
                     </p>
+                    {segMap.rateLimited && (
+                      <button type="button" className="feature-request-send" onClick={loadSegMap} style={{ marginBottom: 8 }}>
+                        Retry
+                      </button>
+                    )}
                     <div ref={segMapContainer} className="seg-map-canvas" />
                     <div className="seg-map-legend">
                       {[...new Set((segMap.segments || []).map((s) => s.route))].sort().map((r) => (
