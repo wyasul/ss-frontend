@@ -3,6 +3,39 @@ import axios from 'axios';
 import { FiMaximize2 } from 'react-icons/fi';
 import Map from './Map';
 import mapboxgl from 'mapbox-gl';
+import Hls from 'hls.js';
+
+// Strava motion clips are short HLS (.m3u8) streams. Safari plays HLS natively;
+// other browsers need hls.js. Autoplay muted + loop so they feel like live photos.
+const VideoTile = ({ src, poster, className, onClick }) => {
+  const ref = useRef(null);
+  useEffect(() => {
+    const video = ref.current;
+    if (!video || !src) return undefined;
+    let hls;
+    if (video.canPlayType('application/vnd.apple.mpegurl')) {
+      video.src = src; // Safari
+    } else if (Hls.isSupported()) {
+      hls = new Hls({ enableWorker: false });
+      hls.loadSource(src);
+      hls.attachMedia(video);
+    }
+    return () => { if (hls) hls.destroy(); };
+  }, [src]);
+  return (
+    <video
+      ref={ref}
+      className={className}
+      poster={poster}
+      muted
+      loop
+      playsInline
+      autoPlay
+      preload="none"
+      onClick={onClick}
+    />
+  );
+};
 import { isMobileDevice } from '../utils';
 import { trackEvent } from '../analytics';
 import { db } from '../firebase';
@@ -1431,13 +1464,17 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
               <div className="photo-wall-grid">
                 {photoWall.photos.map((p) => (
                   <figure key={p.photo} className="photo-wall-item">
-                    <img
-                      src={thumbUrl(p.photo, 8)}
-                      alt={p.route}
-                      loading="lazy"
-                      onError={onThumbError(p.photo)}
-                      onClick={() => setExpandedPhotoSrc(p.photo)}
-                    />
+                    {p.type === 'video' ? (
+                      <VideoTile src={p.video} poster={thumbUrl(p.photo, 8)} onClick={() => setExpandedPhotoSrc(p)} />
+                    ) : (
+                      <img
+                        src={thumbUrl(p.photo, 8)}
+                        alt={p.route}
+                        loading="lazy"
+                        onError={onThumbError(p.photo)}
+                        onClick={() => setExpandedPhotoSrc(p.photo)}
+                      />
+                    )}
                     <figcaption>
                       <button
                         type="button"
@@ -2115,13 +2152,17 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
       >
         <FiMaximize2 size={16} aria-hidden />
       </button>
-      <img
-        src={thumbUrl(photo.photo, 4)}
-        alt={`Photo ${k + 1}`}
-        loading="lazy"
-        onError={onThumbError(photo.photo)}
-        onClick={() => handleLinkClick(photo.activityUrl)}
-      />
+      {photo.type === 'video' ? (
+        <VideoTile src={photo.video} poster={thumbUrl(photo.photo, 4)} onClick={() => handleLinkClick(photo.activityUrl)} />
+      ) : (
+        <img
+          src={thumbUrl(photo.photo, 4)}
+          alt={`Photo ${k + 1}`}
+          loading="lazy"
+          onError={onThumbError(photo.photo)}
+          onClick={() => handleLinkClick(photo.activityUrl)}
+        />
+      )}
     </div>
   );
 
@@ -2159,13 +2200,17 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
       >
         <FiMaximize2 size={16} aria-hidden />
       </button>
-      <img
-        src={thumbUrl(photo.photo, 4)}
-        alt={`Photo ${k + 1}`}
-        loading="lazy"
-        onError={onThumbError(photo.photo)}
-        onClick={() => handleLinkClick(photo.activityUrl)}
-      />
+      {photo.type === 'video' ? (
+        <VideoTile src={photo.video} poster={thumbUrl(photo.photo, 4)} onClick={() => handleLinkClick(photo.activityUrl)} />
+      ) : (
+        <img
+          src={thumbUrl(photo.photo, 4)}
+          alt={`Photo ${k + 1}`}
+          loading="lazy"
+          onError={onThumbError(photo.photo)}
+          onClick={() => handleLinkClick(photo.activityUrl)}
+        />
+      )}
     </div>
   );
 
@@ -2602,12 +2647,21 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
           >
             ×
           </button>
-          <img
-            src={expandedPhotoSrc}
-            alt=""
-            className="photo-lightbox-img"
-            onClick={(e) => e.stopPropagation()}
-          />
+          {expandedPhotoSrc && typeof expandedPhotoSrc === 'object' && expandedPhotoSrc.type === 'video' ? (
+            <VideoTile
+              src={expandedPhotoSrc.video}
+              poster={expandedPhotoSrc.photo}
+              className="photo-lightbox-img"
+              onClick={(e) => e.stopPropagation()}
+            />
+          ) : (
+            <img
+              src={typeof expandedPhotoSrc === 'object' ? expandedPhotoSrc.photo : expandedPhotoSrc}
+              alt=""
+              className="photo-lightbox-img"
+              onClick={(e) => e.stopPropagation()}
+            />
+          )}
         </div>
       )}
     </div>

@@ -4183,3 +4183,15 @@ body, html {
   flex-wrap: wrap;
   margin-top: 8px;
 }
+
+/* Video tiles sit in the same photo frames as images */
+.photo-item video,
+.photo-wall-item video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  cursor: zoom-in;
+}
+.photo-wall-item video { aspect-ratio: 1; border-radius: 10px; }
+video.photo-lightbox-img { background: #000; }
