@@ -463,7 +463,7 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
         const p = e.features[0].properties;
         new mapboxgl.Popup({ closeButton: false })
           .setLngLat(e.lngLat)
-          .setHTML(`<div style="color:#111;font-size:12px"><b>${p.route}</b><br/>segment ${p.id}</div>`)
+          .setHTML(`<div style="color:#fff;font-size:13px;line-height:1.3"><b>${p.route}</b><br/>segment ${p.id}</div>`)
           .addTo(map);
       });
       map.on('mouseenter', 'segs', () => { map.getCanvas().style.cursor = 'pointer'; });
