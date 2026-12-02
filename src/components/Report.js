@@ -418,6 +418,10 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
   // Auto-load the segment map when admin opens / place/activity changes
   useEffect(() => {
     if (!showAdmin || !isAdmin || !adminStats || !adminKey) return undefined;
+    // Tear down the old map so a fresh one builds for the new (remounted)
+    // container — otherwise the old instance is orphaned and the canvas is blank.
+    if (segMapRef.current) { segMapRef.current.remove(); segMapRef.current = null; }
+    if (segPollRef.current) clearTimeout(segPollRef.current);
     setSegMap(null);
     loadSegMap();
     return () => { if (segPollRef.current) clearTimeout(segPollRef.current); };
