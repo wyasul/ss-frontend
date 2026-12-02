@@ -462,6 +462,17 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
         layout: { 'line-join': 'round', 'line-cap': 'round' },
         paint: { 'line-color': ['get', 'color'], 'line-width': 3.5, 'line-opacity': 0.9 },
       });
+      // The modal lays out after the map is created, so its canvas can init at
+      // 0×0 (blank). Resize once things have settled, then refit to the data.
+      const refit = () => {
+        if (!segMapRef.current) return;
+        segMapRef.current.resize();
+        const b = new mapboxgl.LngLatBounds();
+        (segDataRef.current.features || []).forEach((f) => f.geometry.coordinates.forEach((c) => b.extend(c)));
+        if (!b.isEmpty()) segMapRef.current.fitBounds(b, { padding: 40, animate: false });
+      };
+      setTimeout(refit, 150);
+      setTimeout(refit, 600);
       map.on('click', 'segs', (e) => {
         const p = e.features[0].properties;
         new mapboxgl.Popup({ closeButton: false })
