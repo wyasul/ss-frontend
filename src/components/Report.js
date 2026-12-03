@@ -2325,6 +2325,7 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
               const dangerName = DANGER_NAMES[i.dangerLevel] || null;
               return (
                 <div className="sketch-modal">
+                  <p className="sketch-reveal">AND THE SKETCHBALL OF THE DAY IS……</p>
                   <div className="sketch-stat-row">
                     <div className="sketch-stat">
                       <span className="sketch-stat-num">{Math.round(i.slope)}°</span>
