@@ -3819,6 +3819,150 @@ body, html {
   filter: drop-shadow(0 0 3px rgba(255, 60, 60, 0.6));
 }
 
+.sketchball-king {
+  font-weight: 700;
+  color: #ffd23f;
+  filter: drop-shadow(0 0 4px rgba(255, 60, 60, 0.85));
+}
+
+.sketch-modal {
+  text-align: left;
+}
+
+.sketch-stat-row {
+  display: flex;
+  gap: 10px;
+  margin: 10px 0 12px;
+}
+
+.sketch-stat {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 10px 6px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 10px;
+}
+
+.sketch-stat-num {
+  font-size: 1.5em;
+  font-weight: 700;
+  color: #ffe100;
+}
+
+.sketch-stat-label {
+  font-size: 0.7em;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: rgba(255, 255, 255, 0.55);
+}
+
+.danger-level-1 { color: #4fae4f; }
+.danger-level-2 { color: #ffe100; }
+.danger-level-3 { color: #f16f0b; }
+.danger-level-4 { color: #ff3b3b; }
+.danger-level-5 { color: #ff3b3b; text-shadow: 0 0 6px rgba(255, 0, 0, 0.8); }
+
+.sketch-modal-reason {
+  font-size: 0.98em;
+  line-height: 1.5;
+  color: rgba(255, 255, 255, 0.9);
+  margin: 2px 0 10px;
+}
+
+.sketch-modal-activity {
+  margin: 4px 0;
+}
+
+.sketch-modal-activity a {
+  color: #f16f0b;
+  text-decoration: none;
+}
+
+.sketch-modal-route {
+  color: rgba(255, 255, 255, 0.6);
+}
+
+.sketch-modal-desc {
+  color: rgba(255, 255, 255, 0.8);
+  font-style: italic;
+  margin: 4px 0 10px;
+}
+
+.sketch-modal-content {
+  max-width: min(640px, 94vw);
+}
+
+.sketch-modal-section {
+  margin: 14px 0 0;
+}
+
+.sketch-modal-section-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.72em;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: rgba(255, 255, 255, 0.5);
+  margin-bottom: 6px;
+}
+
+.sketch-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 0.95em;
+  color: rgba(255, 255, 255, 0.55);
+}
+
+.sketch-legend-swatch {
+  width: 16px;
+  height: 4px;
+  border-radius: 2px;
+  background: #ffe100;
+  display: inline-block;
+}
+
+.sketch-modal-map {
+  position: relative;
+  height: 340px;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+}
+
+.sketch-modal-map > div {
+  width: 100%;
+  height: 100%;
+}
+
+.sketch-photo-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 8px;
+}
+
+.sketch-photo-item {
+  margin: 0;
+}
+
+.sketch-photo-item img,
+.sketch-photo-item .video-tile {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: 10px;
+  cursor: zoom-in;
+  display: block;
+}
+
 .all-routes-search {
   width: 100%;
   box-sizing: border-box;

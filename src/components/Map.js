@@ -261,6 +261,7 @@ const Map = ({ polylines, mapId, activityInfo, photos, displayImages, setDisplay
 
   const setupPolylines = () => {
     if (!map.current) return;
+    const sketchQueue = [];
     polylines.forEach((polyline, polylineIndex) => {
       const sourceId = `route-${mapId}-${polylineIndex}`;
       const layerId = `route-${mapId}-${polylineIndex}`;
@@ -329,30 +330,41 @@ const Map = ({ polylines, mapId, activityInfo, photos, displayImages, setDisplay
         },
       });
 
-      // 🎿💀 Sketchball: paint the steep, avalanche-flagged portion of the track
-      // red, on top of the normal line.
+      // 🎿💀 Sketchball: collect the steep, avalanche-flagged runs now; draw them
+      // in a final pass so the yellow sits above EVERY track, not just this one.
       const sketchSegs = activityInfo[polylineIndex]?.sketchballInfo?.segments;
       if (Array.isArray(sketchSegs) && sketchSegs.length) {
-        const coords = sketchSegs
-          .filter((run) => Array.isArray(run) && run.length >= 2)
-          .map((run) => run.map((pt) => [pt[1], pt[0]]));
-        if (coords.length) {
-          const sketchSourceId = `${sourceId}-sketch`;
-          map.current.addSource(sketchSourceId, {
-            type: 'geojson',
-            data: { type: 'Feature', properties: {}, geometry: { type: 'MultiLineString', coordinates: coords } },
-          });
-          map.current.addLayer({
-            id: `${layerId}-sketch`,
-            type: 'line',
-            source: sketchSourceId,
-            layout: { 'line-join': 'round', 'line-cap': 'round' },
-            paint: { 'line-color': '#ff2d2d', 'line-width': lineWidth + 1.5, 'line-opacity': 0.95 },
-          });
-        }
+        const runs = sketchSegs.filter((run) => Array.isArray(run) && run.length >= 2);
+        if (runs.length) sketchQueue.push({ sourceId, layerId, runs });
       }
 
       setupPolylineInteractions(layerId, polylineIndex);
+    });
+
+    // Final pass — sketchball overlays on top of all tracks.
+    sketchQueue.forEach(({ sourceId, layerId, runs }) => {
+      const coords = runs.map((run) => run.map((pt) => [pt[1], pt[0]]));
+      map.current.addSource(`${sourceId}-sketch`, {
+        type: 'geojson',
+        data: { type: 'Feature', properties: {}, geometry: { type: 'MultiLineString', coordinates: coords } },
+      });
+      map.current.addLayer({
+        id: `${layerId}-sketch`,
+        type: 'line',
+        source: `${sourceId}-sketch`,
+        layout: { 'line-join': 'round', 'line-cap': 'round' },
+        paint: { 'line-color': '#ffe100', 'line-width': lineWidth + 2, 'line-opacity': 1 },
+      });
+      runs.forEach((run) => {
+        [run[0], run[run.length - 1]].forEach((pt) => {
+          const el = document.createElement('div');
+          el.textContent = '💀';
+          el.style.fontSize = '18px';
+          el.style.lineHeight = '18px';
+          el.style.pointerEvents = 'none';
+          new mapboxgl.Marker({ element: el }).setLngLat([pt[1], pt[0]]).addTo(map.current);
+        });
+      });
     });
   };
 
@@ -387,6 +399,8 @@ const Map = ({ polylines, mapId, activityInfo, photos, displayImages, setDisplay
     map.current.setPaintProperty(layerId, 'line-color', selectedLineColor);
     map.current.setPaintProperty(layerId, 'line-width', hoveredLineWidth);
     map.current.moveLayer(layerId);
+    // Keep the yellow sketchball overlay above the hovered (highlighted) line.
+    if (map.current.getLayer(`${layerId}-sketch`)) map.current.moveLayer(`${layerId}-sketch`);
 
     const coordinates = e.lngLat;
     const name = e.features[0].properties.name;
@@ -437,6 +451,8 @@ const Map = ({ polylines, mapId, activityInfo, photos, displayImages, setDisplay
     map.current.setPaintProperty(layerId, 'line-color', selectedLineColor);
     map.current.setPaintProperty(layerId, 'line-width', hoveredLineWidth);
     map.current.moveLayer(layerId);
+    // Keep the yellow sketchball overlay above the hovered (highlighted) line.
+    if (map.current.getLayer(`${layerId}-sketch`)) map.current.moveLayer(`${layerId}-sketch`);
     highlightPhotos(event.detail.photos);
   };
 
@@ -458,6 +474,8 @@ const Map = ({ polylines, mapId, activityInfo, photos, displayImages, setDisplay
     map.current.setPaintProperty(layerId, 'line-color', selectedLineColor);
     map.current.setPaintProperty(layerId, 'line-width', hoveredLineWidth);
     map.current.moveLayer(layerId);
+    // Keep the yellow sketchball overlay above the hovered (highlighted) line.
+    if (map.current.getLayer(`${layerId}-sketch`)) map.current.moveLayer(`${layerId}-sketch`);
     highlightActivityElement(activityId);
     highlightPhotos([photo]);
   };

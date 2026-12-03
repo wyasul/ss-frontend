@@ -193,7 +193,7 @@ const getTodayLocalYYYYMMDD = () => {
   return `${y}-${m}-${day}`;
 };
 
-const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavbar, submitterEmail, onSelectDate, showLastSkied, setShowLastSkied, showAllRoutes, setShowAllRoutes, showPhotoWall, setShowPhotoWall, userUid }) => {
+const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavbar, submitterEmail, onSelectDate, showLastSkied, setShowLastSkied, showAllRoutes, setShowAllRoutes, showPhotoWall, setShowPhotoWall, showBiggestSketchball, setShowBiggestSketchball, userUid }) => {
   const [report, setReport] = useState(null);
   const [reportOrder, setReportOrder] = useState([]); // explicit order: most photos first, 10420 last
   const [error, setError] = useState(null);
@@ -291,6 +291,22 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
 
     return { polylines, activityInfo, photos };
   }, [report, reportOrder]);
+
+  // The day's Biggest Sketchball (steepest flagged descent) and its details.
+  const biggestSketchball = useMemo(() => {
+    if (!report || typeof report !== 'object') return null;
+    for (const route of Object.keys(report)) {
+      for (const info of report[route]?.activityInfo || []) {
+        for (const au of info.activityUrls || []) {
+          if (au?.biggestSketchball && Array.isArray(au.polyline) && au.polyline.length) {
+            const photos = (report[route]?.photos || []).filter((ph) => ph.activityUrl === au.url);
+            return { route, url: au, photos };
+          }
+        }
+      }
+    }
+    return null;
+  }, [report]);
 
   useEffect(() => {
     setHideBigMap(false);
@@ -2174,21 +2190,25 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
   // 🎿💀 Sketchball Award — skied steep terrain on an avalanche-flagged aspect/band.
   const ASPECT_SHORT = { north: 'N', northeast: 'NE', east: 'E', southeast: 'SE', south: 'S', southwest: 'SW', west: 'W', northwest: 'NW' };
   const BAND_LABEL = { upper: 'above treeline', middle: 'near treeline', lower: 'below treeline' };
+  const DANGER_NAMES = { 1: 'Low', 2: 'Moderate', 3: 'Considerable', 4: 'High', 5: 'Extreme' };
   const renderSketchball = (url) => {
     if (!url || !url.sketchball) return null;
     const i = url.sketchballInfo || {};
     const bits = [];
     if (i.slope) bits.push(`${Math.round(i.slope)}°`);
     if (i.aspect) bits.push(ASPECT_SHORT[i.aspect] || i.aspect);
-    if (i.band) bits.push(BAND_LABEL[i.band] || i.band);
+    if (DANGER_NAMES[i.dangerLevel]) bits.push(DANGER_NAMES[i.dangerLevel]);
     const desc = bits.join(' · ');
+    const king = !!url.biggestSketchball;
     return (
       <span
-        className="sketchball-badge"
-        title="Sketchball Award — rode steep, avalanche-flagged terrain on a Considerable+ danger day"
-        aria-label="Sketchball Award"
+        className={`sketchball-badge${king ? ' sketchball-king' : ''}`}
+        title={king
+          ? "Sketchball of the Day — the steepest descent on a flagged avalanche aspect"
+          : "Sketchball Award — rode steep terrain on a flagged avalanche aspect"}
+        aria-label={king ? 'Sketchball of the Day' : 'Sketchball Award'}
       >
-        🎿💀 Sketchball{desc ? ` — ${desc}` : ''}
+        {king ? '💀 Sketchball of the Day' : '💀 Sketchball'}{desc ? ` — ${desc}` : ''}
       </span>
     );
   };
@@ -2275,6 +2295,107 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
   return (
     <div className="content-container">
       {helpModals}
+      {showBiggestSketchball && (
+        <div
+          className="rate-limit-modal-overlay"
+          onClick={() => setShowBiggestSketchball(false)}
+          role="dialog"
+          aria-label="Sketchball of the Day"
+        >
+          <div className="rate-limit-modal-content sketch-modal-content" onClick={(e) => e.stopPropagation()}>
+            <button
+              type="button"
+              className="rate-limit-modal-close"
+              onClick={() => setShowBiggestSketchball(false)}
+              aria-label="Close"
+            >
+              ×
+            </button>
+            <h3 className="rate-limit-modal-title">💀 Sketchball of the Day — {place}</h3>
+            {!biggestSketchball ? (
+              <p className="rate-limit-modal-text">
+                No Sketchball today — nobody rode steep (35°+) terrain on a flagged avalanche aspect.
+              </p>
+            ) : (() => {
+              const au = biggestSketchball.url;
+              const i = au.sketchballInfo || {};
+              const aspect = ASPECT_SHORT[i.aspect] || i.aspect;
+              const band = BAND_LABEL[i.band] || i.band;
+              const ft = i.elevation ? `${Math.round(i.elevation * 3.28084).toLocaleString()} ft` : null;
+              const dangerName = DANGER_NAMES[i.dangerLevel] || null;
+              return (
+                <div className="sketch-modal">
+                  <div className="sketch-stat-row">
+                    <div className="sketch-stat">
+                      <span className="sketch-stat-num">{Math.round(i.slope)}°</span>
+                      <span className="sketch-stat-label">slope</span>
+                    </div>
+                    <div className="sketch-stat">
+                      <span className="sketch-stat-num">{aspect}</span>
+                      <span className="sketch-stat-label">aspect</span>
+                    </div>
+                    {dangerName && (
+                      <div className="sketch-stat">
+                        <span className={`sketch-stat-num danger-level-${i.dangerLevel}`}>{dangerName}</span>
+                        <span className="sketch-stat-label">danger</span>
+                      </div>
+                    )}
+                  </div>
+                  <p className="sketch-modal-reason">
+                    Skied a <strong>{Math.round(i.slope)}°</strong> {band || 'steep'} slope facing <strong>{aspect}</strong>
+                    {ft ? ` at ${ft}` : ''}{dangerName ? ` — an aspect rated ${dangerName} that day.` : '.'}
+                  </p>
+                  <p className="sketch-modal-activity">
+                    <a href={au.url} target="_blank" rel="noreferrer">"{au.activityName}"</a>
+                    <span className="sketch-modal-route"> · {biggestSketchball.route}</span>
+                  </p>
+                  {getActivityDescription(au) && (
+                    <p className="sketch-modal-desc">{getActivityDescription(au)}</p>
+                  )}
+                  <div className="sketch-modal-section">
+                    <span className="sketch-modal-section-label">
+                      Track <span className="sketch-legend"><i className="sketch-legend-swatch" /> steep</span>
+                    </span>
+                    <div className="sketch-modal-map">
+                      <Map
+                        polylines={[au.polyline]}
+                        activityInfo={[au]}
+                        photos={[]}
+                        mapId="sketchball-of-day"
+                        size="large"
+                        displayImages={false}
+                        setDisplayImages={() => {}}
+                      />
+                    </div>
+                  </div>
+                  {biggestSketchball.photos.length > 0 && (
+                    <div className="sketch-modal-section">
+                      <span className="sketch-modal-section-label">Photos</span>
+                      <div className="sketch-photo-grid">
+                        {biggestSketchball.photos.map((p) => (
+                          <figure key={p.photo} className="sketch-photo-item">
+                            {p.type === 'video' ? (
+                              <VideoTile src={p.video} poster={thumbUrl(p.photo, 8)} onClick={() => setExpandedPhotoSrc(p)} />
+                            ) : (
+                              <img
+                                src={thumbUrl(p.photo, 8)}
+                                alt={p.route}
+                                loading="lazy"
+                                onError={onThumbError(p.photo)}
+                                onClick={() => setExpandedPhotoSrc(p.photo)}
+                              />
+                            )}
+                          </figure>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
+          </div>
+        </div>
+      )}
       <div className={`navbar${(isMobile && selectedRoute) || hideNavbar ? ' navbar-hidden' : ''}`}>
         <h1>Routes</h1>
         <p style={{ fontSize: '12px', color: '#ffffff', margin: '5px 0' }}>
@@ -2443,13 +2564,15 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
               {showMap[selectedRoute] && (
                 <div className="mobile-map-container">
                   <Map
-                    polylines={report[selectedRoute].activityInfo.flatMap(activityInfo =>
-                      activityInfo.activityUrls
-                        .map((urlData) => urlData.polyline)
-                        .filter((polyline) => polyline && polyline.length > 0)
+                    polylines={report[selectedRoute].activityInfo.flatMap(info =>
+                      info.activityUrls
+                        .filter((au) => au.polyline && au.polyline.length > 0)
+                        .map((au) => au.polyline)
                     )}
                     mapId={sanitizeId(selectedRoute)}
-                    activityInfo={report[selectedRoute].activityInfo.flatMap(info => info.activityUrls)}
+                    activityInfo={report[selectedRoute].activityInfo.flatMap(info =>
+                      info.activityUrls.filter((au) => au.polyline && au.polyline.length > 0)
+                    )}
                     onPolylineHover={() => handleRouteHover(selectedRoute)}
                     photos={report[selectedRoute].photos}
                     displayImages={displayImagesState[selectedRoute]}
@@ -2484,10 +2607,10 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
                   {!isMobile && (
                     <Map
                       polylines={activityInfo.activityUrls
-                        .map((urlData) => urlData.polyline)
-                        .filter((polyline) => polyline && polyline.length > 0)}
+                        .filter((au) => au.polyline && au.polyline.length > 0)
+                        .map((au) => au.polyline)}
                       mapId={sanitizeId(selectedRoute)}
-                      activityInfo={activityInfo.activityUrls}
+                      activityInfo={activityInfo.activityUrls.filter((au) => au.polyline && au.polyline.length > 0)}
                       onPolylineHover={() => handleRouteHover(selectedRoute)}
                       photos={report[selectedRoute].photos}
                       displayImages={displayImagesState[selectedRoute]}
@@ -2599,13 +2722,15 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
                       {showMap[route] && (
                         <div className="map-container">
                           <Map
-                            polylines={report[route].activityInfo.flatMap(activityInfo => 
-                              activityInfo.activityUrls
-                                .map((urlData) => urlData.polyline)
-                                .filter((polyline) => polyline && polyline.length > 0)
+                            polylines={report[route].activityInfo.flatMap(info =>
+                              info.activityUrls
+                                .filter((au) => au.polyline && au.polyline.length > 0)
+                                .map((au) => au.polyline)
                             )}
                             mapId={sanitizeId(route)}
-                            activityInfo={report[route].activityInfo.flatMap(info => info.activityUrls)}
+                            activityInfo={report[route].activityInfo.flatMap(info =>
+                              info.activityUrls.filter((au) => au.polyline && au.polyline.length > 0)
+                            )}
                             onPolylineHover={() => handleRouteHover(route)}
                             photos={report[route].photos}
                             displayImages={displayImagesState[route]}

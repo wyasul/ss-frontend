@@ -94,6 +94,7 @@ const App = () => {
   const [showLastSkied, setShowLastSkied] = useState(false);
   const [showAllRoutes, setShowAllRoutes] = useState(false);
   const [showPhotoWall, setShowPhotoWall] = useState(false);
+  const [showBiggestSketchball, setShowBiggestSketchball] = useState(false);
   const [showHelpModal, setShowHelpModal] = useState(false);
   const [helpModalVisible, setHelpModalVisible] = useState(false);
   const [helpModalShouldShow, setHelpModalShouldShow] = useState(false);
@@ -523,6 +524,14 @@ const App = () => {
           >
             All photos
           </button>
+          <button
+            type="button"
+            className="last-skied-cta"
+            onClick={() => setShowBiggestSketchball(true)}
+            disabled={loading}
+          >
+            💀 Sketchball of the Day
+          </button>
         </div>
         {avy && (
           <a
@@ -564,6 +573,8 @@ const App = () => {
         setShowAllRoutes={setShowAllRoutes}
         showPhotoWall={showPhotoWall}
         setShowPhotoWall={setShowPhotoWall}
+        showBiggestSketchball={showBiggestSketchball}
+        setShowBiggestSketchball={setShowBiggestSketchball}
       />
     </div>
   );
