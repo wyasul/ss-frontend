@@ -14,15 +14,24 @@ const VideoTile = ({ src, poster, className, onClick }) => {
     const video = ref.current;
     if (!video || !src) return undefined;
     setLoading(true);
+    // Muted autoplay only fires if we call play() ourselves once media is ready.
+    // With hls.js the source attaches after mount, so the `autoplay` attribute
+    // alone never triggers.
+    const tryPlay = () => { const p = video.play(); if (p && p.catch) p.catch(() => {}); };
     let hls;
     if (video.canPlayType('application/vnd.apple.mpegurl')) {
-      video.src = src; // Safari
+      video.src = src; // Safari / iOS native HLS
+      video.addEventListener('loadedmetadata', tryPlay);
     } else if (Hls.isSupported()) {
       hls = new Hls({ enableWorker: false });
       hls.loadSource(src);
       hls.attachMedia(video);
+      hls.on(Hls.Events.MANIFEST_PARSED, tryPlay);
     }
-    return () => { if (hls) hls.destroy(); };
+    return () => {
+      video.removeEventListener('loadedmetadata', tryPlay);
+      if (hls) hls.destroy();
+    };
   }, [src]);
   return (
     <span className="video-tile">
@@ -34,7 +43,7 @@ const VideoTile = ({ src, poster, className, onClick }) => {
         loop
         playsInline
         autoPlay
-        preload="none"
+        preload="metadata"
         onPlaying={() => setLoading(false)}
         onCanPlay={() => setLoading(false)}
         onClick={onClick}
