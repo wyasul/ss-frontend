@@ -2314,7 +2314,7 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
             <h3 className="rate-limit-modal-title">💀 Sketchball of the Day — {place}</h3>
             {!biggestSketchball ? (
               <p className="rate-limit-modal-text">
-                No Sketchball today — nobody rode steep (35°+) terrain on a flagged avalanche aspect.
+                No sketchballs today. Everyone kept it pretty tame.
               </p>
             ) : (() => {
               const au = biggestSketchball.url;
