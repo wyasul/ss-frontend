@@ -3810,6 +3810,15 @@ body, html {
   margin-right: 8px;
 }
 
+.sketchball-badge {
+  display: inline-block;
+  margin-left: 6px;
+  font-size: 0.95em;
+  cursor: help;
+  vertical-align: middle;
+  filter: drop-shadow(0 0 3px rgba(255, 60, 60, 0.6));
+}
+
 .all-routes-search {
   width: 100%;
   box-sizing: border-box;

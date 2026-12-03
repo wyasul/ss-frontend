@@ -329,6 +329,29 @@ const Map = ({ polylines, mapId, activityInfo, photos, displayImages, setDisplay
         },
       });
 
+      // 🎿💀 Sketchball: paint the steep, avalanche-flagged portion of the track
+      // red, on top of the normal line.
+      const sketchSegs = activityInfo[polylineIndex]?.sketchballInfo?.segments;
+      if (Array.isArray(sketchSegs) && sketchSegs.length) {
+        const coords = sketchSegs
+          .filter((run) => Array.isArray(run) && run.length >= 2)
+          .map((run) => run.map((pt) => [pt[1], pt[0]]));
+        if (coords.length) {
+          const sketchSourceId = `${sourceId}-sketch`;
+          map.current.addSource(sketchSourceId, {
+            type: 'geojson',
+            data: { type: 'Feature', properties: {}, geometry: { type: 'MultiLineString', coordinates: coords } },
+          });
+          map.current.addLayer({
+            id: `${layerId}-sketch`,
+            type: 'line',
+            source: sketchSourceId,
+            layout: { 'line-join': 'round', 'line-cap': 'round' },
+            paint: { 'line-color': '#ff2d2d', 'line-width': lineWidth + 1.5, 'line-opacity': 0.95 },
+          });
+        }
+      }
+
       setupPolylineInteractions(layerId, polylineIndex);
     });
   };

@@ -2171,6 +2171,28 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
     return t === '' ? null : t;
   };
 
+  // 🎿💀 Sketchball Award — skied steep terrain on an avalanche-flagged aspect/band.
+  const ASPECT_SHORT = { north: 'N', northeast: 'NE', east: 'E', southeast: 'SE', south: 'S', southwest: 'SW', west: 'W', northwest: 'NW' };
+  const BAND_LABEL = { upper: 'above treeline', middle: 'near treeline', lower: 'below treeline' };
+  const renderSketchball = (url) => {
+    if (!url || !url.sketchball) return null;
+    const i = url.sketchballInfo || {};
+    const bits = [];
+    if (i.slope) bits.push(`${Math.round(i.slope)}°`);
+    if (i.aspect) bits.push(ASPECT_SHORT[i.aspect] || i.aspect);
+    if (i.band) bits.push(BAND_LABEL[i.band] || i.band);
+    const desc = bits.join(' · ');
+    return (
+      <span
+        className="sketchball-badge"
+        title="Sketchball Award — rode steep, avalanche-flagged terrain on a Considerable+ danger day"
+        aria-label="Sketchball Award"
+      >
+        🎿💀 Sketchball{desc ? ` — ${desc}` : ''}
+      </span>
+    );
+  };
+
   const sanitizeId = (str) => {
     return str.replace(/[^a-z0-9]/gi, '_').toLowerCase();
   };
@@ -2499,6 +2521,7 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
                         <a href="#" onClick={(e) => e.preventDefault()}>
                           <span>"{url.activityName}"</span>
                         </a>
+                        {renderSketchball(url)}
                         {showActivityDescriptions[selectedRoute] && (
                           <div className="activity-strava-description">
                             {getActivityDescription(url) ?? <em>No description</em>}
@@ -2633,6 +2656,7 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
                                 <a href="#" onClick={(e) => e.preventDefault()}>
                                   <span>"{url.activityName}"</span>
                                 </a>
+                                {renderSketchball(url)}
                                 {showActivityDescriptions[route] && (
                                   <div className="activity-strava-description">
                                     {getActivityDescription(url) ?? <em>No description</em>}
