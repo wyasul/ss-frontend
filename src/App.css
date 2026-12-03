@@ -3892,6 +3892,16 @@ body, html {
   margin: 4px 0 10px;
 }
 
+.sketch-modal-note {
+  margin: 6px 0 2px;
+  padding: 8px 12px;
+  background: rgba(241, 111, 11, 0.12);
+  border-left: 3px solid #f16f0b;
+  border-radius: 6px;
+  color: #ffd23f;
+  font-weight: 600;
+}
+
 .sketch-modal-content {
   max-width: min(640px, 94vw);
 }
