@@ -3810,6 +3810,28 @@ body, html {
   margin-right: 8px;
 }
 
+.all-routes-search {
+  width: 100%;
+  box-sizing: border-box;
+  margin: 2px 0 10px;
+  padding: 9px 12px;
+  background: rgba(0, 0, 0, 0.3);
+  border: 1px solid rgba(241, 111, 11, 0.4);
+  border-radius: 8px;
+  color: #fff;
+  font: inherit;
+  font-size: 0.95em;
+}
+
+.all-routes-search::placeholder {
+  color: rgba(255, 255, 255, 0.45);
+}
+
+.all-routes-search:focus {
+  outline: none;
+  border-color: #f16f0b;
+}
+
 .all-routes-name .route-star {
   padding: 0 8px 0 0;
   font-size: 16px;

@@ -237,6 +237,7 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
   const [allRoutesData, setAllRoutesData] = useState(null); // null = not fetched for this place/activity
   const [allRoutesLoading, setAllRoutesLoading] = useState(false);
   const [allRoutesError, setAllRoutesError] = useState(null);
+  const [routeSearch, setRouteSearch] = useState(''); // filter text for the All routes modal
   const [routeSnow, setRouteSnow] = useState(null); // route -> {past7Cm, next3Cm, elevation}
   const [conditionsTrend, setConditionsTrend] = useState(null); // route -> [{date, adjective, conditions}]
   const routeRefs = useRef({});
@@ -811,6 +812,7 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
 
   useEffect(() => {
     if (!showAllRoutes) return undefined;
+    setRouteSearch(''); // fresh search box each open
     trackEvent('open_all_routes', { place, activity });
     if (allRoutesData) return undefined;
     let cancelled = false;
@@ -1404,14 +1406,30 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
                   <p className="rate-limit-modal-text last-skied-hint">
                     Skier activity by day — click a colored day to open that report.
                   </p>
-                  <ul className="all-routes-list">
-                    {[...allRoutesData]
+                  <input
+                    type="text"
+                    className="all-routes-search"
+                    placeholder="Search routes…"
+                    value={routeSearch}
+                    onChange={(e) => setRouteSearch(e.target.value)}
+                    aria-label="Search routes"
+                  />
+                  {(() => {
+                    const q = routeSearch.trim().toLowerCase();
+                    const visible = [...allRoutesData]
                       // Starred floats to top only when the route has activity;
                       // a starred-but-dead route stays put in the list
                       .sort((a, b) => {
                         const pinned = (e) => (isStarred(e.route) && e.dates.length > 0 ? 1 : 0);
                         return pinned(b) - pinned(a);
                       })
+                      .filter((entry) => !q || entry.route.toLowerCase().includes(q));
+                    if (visible.length === 0) {
+                      return <p className="rate-limit-modal-text">No routes match “{routeSearch}”.</p>;
+                    }
+                    return (
+                  <ul className="all-routes-list">
+                    {visible
                       .map((entry) => (
                       <li
                         key={entry.route}
@@ -1444,6 +1462,8 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
                       </li>
                     ))}
                   </ul>
+                    );
+                  })()}
                 </>
               )
             )}
