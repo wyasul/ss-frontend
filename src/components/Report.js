@@ -2541,7 +2541,7 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
                     )}
                     {shouldShowConditions(report[routeName]) && (
                       <div className="description-container">
-                        <p className="route-description">AI conditions: {getRouteConditionsText(report[routeName])}</p>
+                        <p className="route-description route-haiku">{getRouteConditionsText(report[routeName])}</p>
                       </div>
                     )}
                   </>
@@ -2591,7 +2591,7 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
               )}
               {shouldShowConditions(report[selectedRoute]) && (
                 <div className="description-container">
-                  <p className="route-description">AI conditions: {getRouteConditionsText(report[selectedRoute])}</p>
+                  <p className="route-description route-haiku">{getRouteConditionsText(report[selectedRoute])}</p>
                 </div>
               )}
               {renderConditionsTrend(selectedRoute)}
@@ -2749,7 +2749,7 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
                       )}
                       {shouldShowConditions(report[route]) && (
                         <div className="description-container">
-                          <p className="route-description">AI conditions: {getRouteConditionsText(report[route])}</p>
+                          <p className="route-description route-haiku">{getRouteConditionsText(report[route])}</p>
                         </div>
                       )}
                       {renderConditionsTrend(route)}

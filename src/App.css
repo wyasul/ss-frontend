@@ -3825,6 +3825,17 @@ body, html {
   filter: drop-shadow(0 0 4px rgba(255, 60, 60, 0.85));
 }
 
+/* Route conditions rendered as a zany haiku: keep the line breaks. */
+.route-haiku {
+  white-space: pre-line;
+  font-style: italic;
+  line-height: 1.55;
+}
+.route-haiku::before {
+  content: "🎋 ";
+  font-style: normal;
+}
+
 .sketch-modal {
   text-align: left;
 }
