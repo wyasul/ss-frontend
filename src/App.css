@@ -3825,15 +3825,23 @@ body, html {
   filter: drop-shadow(0 0 4px rgba(255, 60, 60, 0.85));
 }
 
-/* Route conditions rendered as a zany haiku: keep the line breaks. */
+/* Route conditions rendered as a zany haiku. */
 .route-haiku {
-  white-space: pre-line;
-  font-style: italic;
-  line-height: 1.55;
+  text-align: center;
 }
-.route-haiku::before {
-  content: "🎋 ";
-  font-style: normal;
+.haiku-label {
+  display: block;
+  text-transform: uppercase;
+  font-size: 0.72em;
+  letter-spacing: 0.08em;
+  opacity: 0.6;
+  margin-bottom: 6px;
+}
+.haiku-body {
+  display: block;
+  white-space: pre-line; /* preserve the 5-7-5 line breaks */
+  font-style: italic;
+  line-height: 1.65;
 }
 
 .sketch-modal {

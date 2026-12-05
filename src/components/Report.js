@@ -2541,7 +2541,10 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
                     )}
                     {shouldShowConditions(report[routeName]) && (
                       <div className="description-container">
-                        <p className="route-description route-haiku">{getRouteConditionsText(report[routeName])}</p>
+                        <div className="route-description route-haiku">
+                          <span className="haiku-label">🎋 Conditions haiku</span>
+                          <span className="haiku-body">{getRouteConditionsText(report[routeName])}</span>
+                        </div>
                       </div>
                     )}
                   </>
@@ -2591,7 +2594,10 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
               )}
               {shouldShowConditions(report[selectedRoute]) && (
                 <div className="description-container">
-                  <p className="route-description route-haiku">{getRouteConditionsText(report[selectedRoute])}</p>
+                  <div className="route-description route-haiku">
+                    <span className="haiku-label">🎋 Conditions haiku</span>
+                    <span className="haiku-body">{getRouteConditionsText(report[selectedRoute])}</span>
+                  </div>
                 </div>
               )}
               {renderConditionsTrend(selectedRoute)}
@@ -2749,7 +2755,10 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
                       )}
                       {shouldShowConditions(report[route]) && (
                         <div className="description-container">
-                          <p className="route-description route-haiku">{getRouteConditionsText(report[route])}</p>
+                          <div className="route-description route-haiku">
+                            <span className="haiku-label">🎋 Conditions haiku</span>
+                            <span className="haiku-body">{getRouteConditionsText(report[route])}</span>
+                          </div>
                         </div>
                       )}
                       {renderConditionsTrend(route)}
