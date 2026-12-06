@@ -3942,6 +3942,9 @@ body, html {
 
 .sketch-modal-content {
   max-width: min(640px, 94vw);
+  max-height: 88vh;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
 }
 
 .sketch-modal-section {
@@ -4001,14 +4004,42 @@ body, html {
   margin: 0;
 }
 
-.sketch-photo-item img,
-.sketch-photo-item .video-tile {
+.sketch-photo-item img {
   width: 100%;
   aspect-ratio: 1;
   object-fit: cover;
   border-radius: 10px;
   cursor: zoom-in;
   display: block;
+}
+
+/* Mirror the photo-wall pattern: square the tile, fill it with an absolutely
+   positioned video so intrinsic (portrait) video can't blow out the grid. */
+.sketch-photo-item .video-tile {
+  display: block;
+  position: relative;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+}
+.sketch-photo-item .video-tile video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 10px;
+  cursor: zoom-in;
+  display: block;
+}
+
+@media (max-width: 520px) {
+  .sketch-modal-map {
+    height: 240px;
+  }
+  .sketch-photo-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
 }
 
 .all-routes-search {
@@ -4463,4 +4494,109 @@ video.photo-lightbox-img { background: #000; width: auto; height: auto; }
 
 @keyframes video-spin {
   to { transform: rotate(360deg); }
+}
+
+/* --- Stoke meter: cross-location conditions sentiment ------------------- */
+.stoke-meter {
+  margin: 14px auto 0;
+  max-width: 560px;
+  width: 100%;
+  background: rgba(17, 24, 39, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 14px;
+  padding: 14px 16px;
+  box-sizing: border-box;
+}
+.stoke-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.stoke-title {
+  font-weight: 700;
+  font-size: 0.98em;
+  letter-spacing: 0.01em;
+  color: #fff;
+}
+.stoke-sub {
+  font-size: 0.72em;
+  opacity: 0.6;
+  color: #e5e7eb;
+  text-align: right;
+}
+.stoke-loading {
+  font-size: 0.82em;
+  opacity: 0.6;
+  padding: 6px 0;
+}
+.stoke-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.stoke-row {
+  display: grid;
+  grid-template-columns: 92px 1fr auto;
+  align-items: center;
+  gap: 10px;
+}
+.stoke-row-active .stoke-label {
+  color: #fff;
+  font-weight: 700;
+}
+.stoke-label {
+  font-size: 0.85em;
+  color: #cbd5e1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.stoke-crown {
+  font-size: 0.9em;
+}
+.stoke-track {
+  position: relative;
+  height: 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+.stoke-fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  border-radius: 999px;
+  transition: width 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+  box-shadow: 0 0 10px rgba(255, 106, 61, 0.35);
+}
+.stoke-val {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  line-height: 1.1;
+  min-width: 56px;
+}
+.stoke-val {
+  font-weight: 800;
+  font-size: 1.05em;
+  font-variant-numeric: tabular-nums;
+}
+.stoke-word {
+  font-size: 0.62em;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  opacity: 0.85;
+}
+@media (max-width: 520px) {
+  .stoke-row {
+    grid-template-columns: 74px 1fr auto;
+    gap: 8px;
+  }
+  .stoke-label {
+    font-size: 0.8em;
+  }
 }

@@ -2191,28 +2191,6 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
   const ASPECT_SHORT = { north: 'N', northeast: 'NE', east: 'E', southeast: 'SE', south: 'S', southwest: 'SW', west: 'W', northwest: 'NW' };
   const BAND_LABEL = { upper: 'above treeline', middle: 'near treeline', lower: 'below treeline' };
   const DANGER_NAMES = { 1: 'Low', 2: 'Moderate', 3: 'Considerable', 4: 'High', 5: 'Extreme' };
-  const renderSketchball = (url) => {
-    if (!url || !url.sketchball) return null;
-    const i = url.sketchballInfo || {};
-    const bits = [];
-    if (i.slope) bits.push(`${Math.round(i.slope)}°`);
-    if (i.aspect) bits.push(ASPECT_SHORT[i.aspect] || i.aspect);
-    if (DANGER_NAMES[i.dangerLevel]) bits.push(DANGER_NAMES[i.dangerLevel]);
-    const desc = bits.join(' · ');
-    const king = !!url.biggestSketchball;
-    return (
-      <span
-        className={`sketchball-badge${king ? ' sketchball-king' : ''}`}
-        title={king
-          ? "Sketchball of the Day — the steepest descent on a flagged avalanche aspect"
-          : "Sketchball Award — rode steep terrain on a flagged avalanche aspect"}
-        aria-label={king ? 'Sketchball of the Day' : 'Sketchball Award'}
-      >
-        {king ? '💀 Sketchball of the Day' : '💀 Sketchball'}{desc ? ` — ${desc}` : ''}
-      </span>
-    );
-  };
-
   const sanitizeId = (str) => {
     return str.replace(/[^a-z0-9]/gi, '_').toLowerCase();
   };
@@ -2360,9 +2338,7 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
                     <p className="sketch-modal-desc">{getActivityDescription(au)}</p>
                   )}
                   <div className="sketch-modal-section">
-                    <span className="sketch-modal-section-label">
-                      Track <span className="sketch-legend"><i className="sketch-legend-swatch" /> steep</span>
-                    </span>
+                    <span className="sketch-modal-section-label">Track</span>
                     <div className="sketch-modal-map">
                       <Map
                         polylines={[au.polyline]}
@@ -2657,7 +2633,6 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
                         <a href="#" onClick={(e) => e.preventDefault()}>
                           <span>"{url.activityName}"</span>
                         </a>
-                        {renderSketchball(url)}
                         {showActivityDescriptions[selectedRoute] && (
                           <div className="activity-strava-description">
                             {getActivityDescription(url) ?? <em>No description</em>}
@@ -2797,7 +2772,6 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
                                 <a href="#" onClick={(e) => e.preventDefault()}>
                                   <span>"{url.activityName}"</span>
                                 </a>
-                                {renderSketchball(url)}
                                 {showActivityDescriptions[route] && (
                                   <div className="activity-strava-description">
                                     {getActivityDescription(url) ?? <em>No description</em>}
