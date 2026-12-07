@@ -35,14 +35,15 @@ const calculateAverageBearing = (polylines) => {
 
 const Map = ({ polylines, mapId, activityInfo, photos, displayImages, setDisplayImages, onMapError, size = 'default', onPolylineHover, getHeatTracks }) => {
   const isLarge = size === 'large';
-  // Mobile GPUs choke on 3D terrain + sky (extra DEM tiles + a terrain mesh per
-  // map); render a flat satellite map there so the tab doesn't run out of memory.
+  // Antialiasing is the one 3D cost we still skip on mobile (minor visual, real
+  // GPU saving); terrain/sky/pitch render everywhere. Memory is kept in check by
+  // lazy-initializing each map only when it scrolls near the viewport.
   const lowPower = isMobileDevice();
   const mapContainer = useRef(null);
   const map = useRef(null);
   const markersRef = useRef([]);
   const popupRef = useRef(null);
-  const [is3D, setIs3D] = useState(!isMobileDevice());
+  const [is3D, setIs3D] = useState(true);
   const [isPhotoHovered, setIsPhotoHovered] = useState(false);
   const isPhotoHoveredRef = useRef(isPhotoHovered); // Ref to track hover state
   const lineColor = isLarge ? '#ff6b35' : '#f75002';
@@ -136,11 +137,11 @@ const Map = ({ polylines, mapId, activityInfo, photos, displayImages, setDisplay
   // when the actual content changes.
   const dataSigRef = useRef(null);
 
-  // Each Mapbox map is a WebGL context, and browsers cap live contexts (~16)
-  // then start killing them — which looks like the page "shutting down." A page
-  // can stack many maps (one per segment on a busy route), so only create a
-  // map's context while it's near the viewport and release it when it scrolls
-  // far away.
+  // Each Mapbox map is a WebGL context, and mounting every one on the page at
+  // once can exhaust the browser's context limit. So we DEFER creating a map's
+  // context until it first scrolls near the viewport — but once created we keep
+  // it alive (one-shot). Tearing it back down on scroll made the map visibly
+  // de-render as you scrolled past, which was worse than the cost it saved.
   const [visible, setVisible] = useState(false);
   useEffect(() => {
     const node = mapContainer.current;
@@ -149,21 +150,17 @@ const Map = ({ polylines, mapId, activityInfo, photos, displayImages, setDisplay
       return undefined;
     }
     const io = new IntersectionObserver(
-      (entries) => entries.forEach((e) => setVisible(e.isIntersecting)),
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          setVisible(true);
+          io.disconnect(); // one-shot: create once, then stop watching
+        }
+      },
       { rootMargin: '300px 0px' }
     );
     io.observe(node);
     return () => io.disconnect();
   }, []);
-
-  useEffect(() => {
-    if (!visible && map.current) {
-      map.current.remove();
-      map.current = null;
-      dataSigRef.current = null; // force a clean rebuild when it returns
-      setShowHeat(false);
-    }
-  }, [visible]);
 
   useEffect(() => {
     if (!visible) return; // don't create the WebGL context until on screen
@@ -211,8 +208,8 @@ const Map = ({ polylines, mapId, activityInfo, photos, displayImages, setDisplay
           style: 'mapbox://styles/mapbox/satellite-v9',
           bounds: bounds,
           fitBoundsOptions: { padding: 75 },
-          pitch: lowPower ? 0 : 45,
-          bearing: lowPower ? 0 : averageBearing,
+          pitch: 45,
+          bearing: averageBearing,
           antialias: !lowPower,
         });
 
@@ -221,7 +218,7 @@ const Map = ({ polylines, mapId, activityInfo, photos, displayImages, setDisplay
           addMapLayers();
           setupPolylines();
           updateMarkers();
-          if (!lowPower) toggle3D(true); // 3D view on desktop only
+          toggle3D(true); // Initialize map in 3D view
           requestAnimationFrame(() => map.current?.resize());
         });
       } catch (error) {
@@ -270,7 +267,6 @@ const Map = ({ polylines, mapId, activityInfo, photos, displayImages, setDisplay
 
   const addMapSources = () => {
     if (!map.current) return;
-    if (lowPower) return; // flat map on mobile — no DEM/terrain
     map.current.addSource('mapbox-dem', {
       type: 'raster-dem',
       url: 'mapbox://mapbox.terrain-rgb',
@@ -283,7 +279,6 @@ const Map = ({ polylines, mapId, activityInfo, photos, displayImages, setDisplay
 
   const addMapLayers = () => {
     if (!map.current) return;
-    if (lowPower) return; // no sky layer on mobile
     map.current.addLayer({
       id: 'sky',
       type: 'sky',
