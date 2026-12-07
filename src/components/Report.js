@@ -24,7 +24,7 @@ const VideoTile = ({ src, poster, className, onClick }) => {
     }
     const io = new IntersectionObserver(
       (entries) => entries.forEach((e) => setInView(e.isIntersecting)),
-      { rootMargin: '200px 0px', threshold: 0.1 }
+      { rootMargin: '300px 0px', threshold: 0 }
     );
     io.observe(wrap);
     return () => io.disconnect();
@@ -32,11 +32,7 @@ const VideoTile = ({ src, poster, className, onClick }) => {
 
   useEffect(() => {
     const video = ref.current;
-    if (!video || !src) return undefined;
-    if (!inView) {
-      try { video.pause(); } catch (e) { /* ignore */ }
-      return undefined;
-    }
+    if (!video || !src || !inView) return undefined;
     setLoading(true);
     // Muted autoplay only fires if we call play() ourselves once media is ready.
     // With hls.js the source attaches after mount, so the `autoplay` attribute
@@ -46,6 +42,9 @@ const VideoTile = ({ src, poster, className, onClick }) => {
     if (video.canPlayType('application/vnd.apple.mpegurl')) {
       video.src = src; // Safari / iOS native HLS
       video.addEventListener('loadedmetadata', tryPlay);
+      // preload="none" means the browser won't fetch metadata on its own, so
+      // loadedmetadata never fires and the video sits dead — kick it manually.
+      video.load();
     } else if (Hls.isSupported()) {
       // Keep buffers small so memory stays flat across many tiles.
       hls = new Hls({ enableWorker: false, maxBufferLength: 10, backBufferLength: 0 });
@@ -1868,6 +1867,11 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
               public data this site relies on, and Strava rate-limits each one. If you have a premium
               account, sharing your session cookie keeps the site alive. It's used in rotation with
               other accounts, only to read public activity data.
+            </p>
+            <p className="rate-limit-modal-text">
+              Full transparency: Strava is not necessarily chill with this — it's not an officially
+              sanctioned use of their data. This is our workaround to surface public conditions, and
+              we keep it to reading public activity only.
             </p>
             <div className="how-to-help-warning">
               <strong>Please read first — be honest with yourself about this.</strong> Your
