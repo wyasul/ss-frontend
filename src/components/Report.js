@@ -2615,58 +2615,73 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
                   {showActivityDescriptions[selectedRoute] ? '▼ Hide descriptions' : '▶ Show descriptions'}
                 </button>
               </div>
-              {report[selectedRoute].activityInfo.map((activityInfo, i) => (
-                <div key={i} className="activity-info">
-                  {!isMobile && (
-                    <Map
-                      polylines={activityInfo.activityUrls
-                        .filter((au) => au.polyline && au.polyline.length > 0)
-                        .map((au) => au.polyline)}
-                      mapId={sanitizeId(selectedRoute)}
-                      activityInfo={activityInfo.activityUrls.filter((au) => au.polyline && au.polyline.length > 0)}
-                      onPolylineHover={() => handleRouteHover(selectedRoute)}
-                      photos={report[selectedRoute].photos}
-                      displayImages={displayImagesState[selectedRoute]}
-                      setDisplayImages={(newValue) =>
-                        setDisplayImagesState((prev) => ({ ...prev, [selectedRoute]: newValue }))
-                      }
-                    />
-                  )}
-                  <h4>{activityInfo.activityUrls.length} activity link{activityInfo.activityUrls.length === 1 ? '' : 's'}:</h4>
-                  <ul>
-                    {activityInfo.activityUrls.map((url, j) => (
-                      <li
-                        key={j}
-                        id={`activity-${sanitizeId(selectedRoute)}-${j}`}
-                        onMouseEnter={() => {
-                          const mapElement = document.querySelector(`#map-${sanitizeId(selectedRoute)}`);
-                          if (mapElement) {
-                            const event = new CustomEvent(`mouseenter-${sanitizeId(selectedRoute)}-${j}`, { detail: { photos: url.photos } });
-                            mapElement.dispatchEvent(event);
-                          }
-                        }}
-                        onMouseLeave={() => {
-                          const mapElement = document.querySelector(`#map-${sanitizeId(selectedRoute)}`);
-                          if (mapElement) {
-                            const event = new CustomEvent(`mouseleave-${sanitizeId(selectedRoute)}-${j}`, { detail: { photos: url.photos } });
-                            mapElement.dispatchEvent(event);
-                          }
-                        }}
-                        onClick={() => handleLinkClick(url.url)}
-                      >
-                        <a href="#" onClick={(e) => e.preventDefault()}>
-                          <span>"{url.activityName}"</span>
-                        </a>
-                        {showActivityDescriptions[selectedRoute] && (
-                          <div className="activity-strava-description">
-                            {getActivityDescription(url) ?? <em>No description</em>}
-                          </div>
-                        )}
-                      </li>
+              {(() => {
+                // One map per route (not one per segment): flatten every
+                // segment's polyline-bearing activities into a single list so
+                // only ONE WebGL context is created and the list items can align
+                // to that map's global polyline index (fixes the duplicate
+                // #map-<route> id that broke hover on multi-segment routes).
+                const sketchRoute = report[selectedRoute];
+                const mapUrls = sketchRoute.activityInfo.flatMap((info) =>
+                  (info.activityUrls || []).filter((au) => au.polyline && au.polyline.length > 0)
+                );
+                const urlToMapIndex = {};
+                mapUrls.forEach((au, idx) => { urlToMapIndex[au.url] = idx; });
+                const routeId = sanitizeId(selectedRoute);
+                return (
+                  <>
+                    {!isMobile && mapUrls.length > 0 && (
+                      <Map
+                        polylines={mapUrls.map((au) => au.polyline)}
+                        mapId={routeId}
+                        activityInfo={mapUrls}
+                        onPolylineHover={() => handleRouteHover(selectedRoute)}
+                        photos={sketchRoute.photos}
+                        displayImages={displayImagesState[selectedRoute]}
+                        setDisplayImages={(newValue) =>
+                          setDisplayImagesState((prev) => ({ ...prev, [selectedRoute]: newValue }))
+                        }
+                      />
+                    )}
+                    {sketchRoute.activityInfo.map((activityInfo, i) => (
+                      <div key={i} className="activity-info">
+                        <h4>{activityInfo.activityUrls.length} activity link{activityInfo.activityUrls.length === 1 ? '' : 's'}:</h4>
+                        <ul>
+                          {activityInfo.activityUrls.map((url, j) => {
+                            const gi = urlToMapIndex[url.url];
+                            const hasLine = gi !== undefined;
+                            const dispatchMap = (type) => {
+                              if (!hasLine) return;
+                              const mapElement = document.querySelector(`#map-${routeId}`);
+                              if (mapElement) {
+                                mapElement.dispatchEvent(new CustomEvent(`${type}-${routeId}-${gi}`, { detail: { photos: url.photos } }));
+                              }
+                            };
+                            return (
+                              <li
+                                key={j}
+                                id={hasLine ? `activity-${routeId}-${gi}` : `activity-${routeId}-np-${i}-${j}`}
+                                onMouseEnter={() => dispatchMap('mouseenter')}
+                                onMouseLeave={() => dispatchMap('mouseleave')}
+                                onClick={() => handleLinkClick(url.url)}
+                              >
+                                <a href="#" onClick={(e) => e.preventDefault()}>
+                                  <span>"{url.activityName}"</span>
+                                </a>
+                                {showActivityDescriptions[selectedRoute] && (
+                                  <div className="activity-strava-description">
+                                    {getActivityDescription(url) ?? <em>No description</em>}
+                                  </div>
+                                )}
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      </div>
                     ))}
-                  </ul>
-                </div>
-              ))}
+                  </>
+                );
+              })()}
             </div>
           </div>
         </div>
