@@ -1479,6 +1479,7 @@ body, html {
     border-radius: 12px;
     border: 1px solid rgba(255, 255, 255, 0.1);
     box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+    box-sizing: border-box;
   }
   .rate-limit-modal-close {
     position: absolute;
@@ -4101,6 +4102,11 @@ body, html {
   margin: 14px auto 4px;
 }
 
+.all-routes-photos-btn {
+  display: block;
+  margin: 2px 0 12px;
+}
+
 /* 90-day hit grid (GitHub-contribution style, orange) */
 .hit-grid-toggle {
   background: none;
@@ -4201,6 +4207,7 @@ body, html {
 
 .last-skied-modal-content {
   max-width: min(820px, 94vw);
+  overflow-x: hidden;
 }
 
 .admin-seg-form {

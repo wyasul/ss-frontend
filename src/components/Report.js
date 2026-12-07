@@ -1448,6 +1448,13 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
                   <p className="rate-limit-modal-text last-skied-hint">
                     Skier activity by day — click a colored day to open that report.
                   </p>
+                  <button
+                    type="button"
+                    className="feature-request-send all-routes-photos-btn"
+                    onClick={() => { setShowAllRoutes(false); setShowPhotoWall(true); }}
+                  >
+                    📷 Show all photos
+                  </button>
                   <input
                     type="text"
                     className="all-routes-search"
