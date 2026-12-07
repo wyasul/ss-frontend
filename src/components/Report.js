@@ -2354,6 +2354,9 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
                   <p className="sketch-modal-activity">
                     <a href={au.url} target="_blank" rel="noreferrer">"{au.activityName}"</a>
                     <span className="sketch-modal-route"> · {biggestSketchball.route}</span>
+                    {au.athlete && au.athlete.trim() && (
+                      <span className="sketch-modal-route"> · {au.athlete.trim()}</span>
+                    )}
                   </p>
                   {getActivityDescription(au) && (
                     <p className="sketch-modal-desc">{getActivityDescription(au)}</p>

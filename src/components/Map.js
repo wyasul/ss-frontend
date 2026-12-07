@@ -136,7 +136,37 @@ const Map = ({ polylines, mapId, activityInfo, photos, displayImages, setDisplay
   // when the actual content changes.
   const dataSigRef = useRef(null);
 
+  // Each Mapbox map is a WebGL context, and browsers cap live contexts (~16)
+  // then start killing them — which looks like the page "shutting down." A page
+  // can stack many maps (one per segment on a busy route), so only create a
+  // map's context while it's near the viewport and release it when it scrolls
+  // far away.
+  const [visible, setVisible] = useState(false);
   useEffect(() => {
+    const node = mapContainer.current;
+    if (!node || typeof IntersectionObserver === 'undefined') {
+      setVisible(true);
+      return undefined;
+    }
+    const io = new IntersectionObserver(
+      (entries) => entries.forEach((e) => setVisible(e.isIntersecting)),
+      { rootMargin: '300px 0px' }
+    );
+    io.observe(node);
+    return () => io.disconnect();
+  }, []);
+
+  useEffect(() => {
+    if (!visible && map.current) {
+      map.current.remove();
+      map.current = null;
+      dataSigRef.current = null; // force a clean rebuild when it returns
+      setShowHeat(false);
+    }
+  }, [visible]);
+
+  useEffect(() => {
+    if (!visible) return; // don't create the WebGL context until on screen
     const sig =
       `${mapId}|${(polylines || []).map((p) => p?.length).join(',')}` +
       `|${(activityInfo || []).map((a) => a?.url).join(',')}`;
@@ -204,7 +234,7 @@ const Map = ({ polylines, mapId, activityInfo, photos, displayImages, setDisplay
     };
 
     initializeMap();
-  }, [polylines, mapId, activityInfo, onMapError]);
+  }, [polylines, mapId, activityInfo, onMapError, visible]);
 
   // Tear down only on unmount (content changes are handled above)
   useEffect(
