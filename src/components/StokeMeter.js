@@ -4,20 +4,20 @@ import axios from "axios";
 const API_BASE_URL =
   process.env.REACT_APP_API_BASE_URL || "https://stravastalker-05fece4b00b5.herokuapp.com";
 
-// Color ramp from bleak (cold blue) to sending (hot magenta/orange)
-const stokeColor = (s) => {
-  if (s == null) return "#6b7280";
-  if (s >= 85) return "#ff2d78";
-  if (s >= 70) return "#ff6a3d";
-  if (s >= 55) return "#ffab2e";
-  if (s >= 40) return "#ffd23f";
-  if (s >= 25) return "#7dd3fc";
-  return "#60a5fa";
+// Distinct, dark-theme-readable line per region.
+const PLACE_COLORS = {
+  "Salt Lake City, UT": "#ff6a3d",
+  "Jackson, WY": "#4ea1ff",
+  "Rogers Pass, BC": "#b580ff",
 };
 
-// A cross-location stoke meter: trailing sentiment of conditions scores per
-// region, so you can see at a glance whether SLC or Jackson is firing.
-function StokeMeter({ activity, place, days = 7 }) {
+// SVG geometry
+const W = 320, H = 130;
+const PAD_L = 26, PAD_R = 10, PAD_T = 12, PAD_B = 26;
+const PLOT_W = W - PAD_L - PAD_R;
+const PLOT_H = H - PAD_T - PAD_B;
+
+const StokeMeter = ({ activity, place, days = 7 }) => {
   const [data, setData] = useState(null);
   const [err, setErr] = useState(false);
 
@@ -27,73 +27,113 @@ function StokeMeter({ activity, place, days = 7 }) {
     setErr(false);
     axios
       .get(`${API_BASE_URL}/api/stoke/${encodeURIComponent(activity)}?days=${days}`)
-      .then((res) => {
-        if (!cancelled) setData(res.data);
-      })
-      .catch(() => {
-        if (!cancelled) setErr(true);
-      });
-    return () => {
-      cancelled = true;
-    };
+      .then((res) => { if (!cancelled) setData(res.data); })
+      .catch(() => { if (!cancelled) setErr(true); });
+    return () => { cancelled = true; };
   }, [activity, days]);
 
   if (err) return null;
   const places = data?.places || [];
-  const withData = places.filter((p) => p.stoke != null);
-  // Nothing to show until at least one region has scored conditions
+  const withData = places.filter((p) => (p.series || []).some((d) => d.stoke != null));
   if (data && withData.length === 0) return null;
 
-  const leader = withData.reduce(
-    (best, p) => (best == null || p.stoke > best.stoke ? p : best),
-    null
-  );
+  const n = data ? (places[0]?.series?.length || 0) : 0;
+  const x = (i) => PAD_L + (n <= 1 ? PLOT_W / 2 : (i / (n - 1)) * PLOT_W);
+  const y = (v) => PAD_T + (1 - v / 100) * PLOT_H;
+
+  // Split a series into continuous segments (break the line across missing days)
+  const segmentsFor = (series) => {
+    const segs = [];
+    let cur = [];
+    series.forEach((d, i) => {
+      if (d.stoke == null) {
+        if (cur.length) segs.push(cur);
+        cur = [];
+      } else {
+        cur.push([x(i), y(d.stoke)]);
+      }
+    });
+    if (cur.length) segs.push(cur);
+    return segs;
+  };
+
+  const series0 = places[0]?.series || [];
+  const firstLabel = series0[0]?.date?.slice(5).replace("-", "/");
+  const lastLabel = series0[series0.length - 1]?.date?.slice(5).replace("-", "/");
 
   return (
     <div className="stoke-meter">
       <div className="stoke-head">
-        <span className="stoke-title">🔥 Stoke meter</span>
+        <span className="stoke-title">Stoke meter</span>
         <span className="stoke-sub">
           {data ? `last ${data.days} days · skier sentiment` : "reading the room…"}
         </span>
       </div>
+
       {!data ? (
         <div className="stoke-loading">Gauging stoke…</div>
       ) : (
-        <div className="stoke-rows">
-          {places.map((p) => {
-            const active = p.place === place;
-            const isLeader = leader && p.place === leader.place && withData.length > 1;
-            const pct = p.stoke == null ? 0 : Math.max(2, p.stoke);
-            return (
-              <div
-                key={p.place}
-                className={`stoke-row${active ? " stoke-row-active" : ""}`}
-              >
-                <div className="stoke-label">
-                  {p.label}
-                  {isLeader && <span className="stoke-crown"> 👑</span>}
+        <>
+          <svg className="stoke-chart" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" role="img" aria-label="Stoke over the last several days">
+            {/* gridlines + y labels at 0 / 50 / 100 */}
+            {[0, 50, 100].map((g) => (
+              <g key={g}>
+                <line x1={PAD_L} x2={W - PAD_R} y1={y(g)} y2={y(g)} className="stoke-grid" />
+                <text x={PAD_L - 6} y={y(g) + 3} className="stoke-axis" textAnchor="end">{g}</text>
+              </g>
+            ))}
+            {/* x range labels */}
+            <text x={PAD_L} y={H - 8} className="stoke-axis" textAnchor="start">{firstLabel}</text>
+            <text x={W - PAD_R} y={H - 8} className="stoke-axis" textAnchor="end">{lastLabel}</text>
+
+            {/* one line per place */}
+            {places.map((p) => {
+              const color = PLACE_COLORS[p.place] || "#9ca3af";
+              const segs = segmentsFor(p.series || []);
+              const active = p.place === place;
+              return (
+                <g key={p.place} opacity={active || !place ? 1 : 0.7}>
+                  {segs.map((seg, si) => (
+                    <polyline
+                      key={si}
+                      points={seg.map((pt) => pt.join(",")).join(" ")}
+                      fill="none"
+                      stroke={color}
+                      strokeWidth={active ? 2.6 : 1.8}
+                      strokeLinejoin="round"
+                      strokeLinecap="round"
+                    />
+                  ))}
+                  {(p.series || []).map((d, i) =>
+                    d.stoke == null ? null : (
+                      <circle key={i} cx={x(i)} cy={y(d.stoke)} r={active ? 2.6 : 2} fill={color} />
+                    )
+                  )}
+                </g>
+              );
+            })}
+          </svg>
+
+          <div className="stoke-legend-row">
+            {places.map((p) => {
+              const color = PLACE_COLORS[p.place] || "#9ca3af";
+              const active = p.place === place;
+              return (
+                <div key={p.place} className={`stoke-legend-item${active ? " stoke-legend-active" : ""}`}>
+                  <span className="stoke-dot" style={{ background: color }} />
+                  <span className="stoke-legend-label">{p.label}</span>
+                  <span className="stoke-legend-val" style={{ color }}>
+                    {p.stoke == null ? "—" : p.stoke}
+                  </span>
+                  <span className="stoke-legend-word">{p.word}</span>
                 </div>
-                <div className="stoke-track">
-                  <div
-                    className="stoke-fill"
-                    style={{
-                      width: `${pct}%`,
-                      background: stokeColor(p.stoke),
-                    }}
-                  />
-                </div>
-                <div className="stoke-val" style={{ color: stokeColor(p.stoke) }}>
-                  {p.stoke == null ? "—" : p.stoke}
-                  <span className="stoke-word">{p.word}</span>
-                </div>
-              </div>
-            );
-          })}
-        </div>
+              );
+            })}
+          </div>
+        </>
       )}
     </div>
   );
-}
+};
 
 export default StokeMeter;

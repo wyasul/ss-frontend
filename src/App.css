@@ -4531,72 +4531,61 @@ video.photo-lightbox-img { background: #000; width: auto; height: auto; }
   opacity: 0.6;
   padding: 6px 0;
 }
-.stoke-rows {
+.stoke-chart {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.stoke-grid {
+  stroke: rgba(255, 255, 255, 0.1);
+  stroke-width: 1;
+}
+.stoke-axis {
+  fill: rgba(255, 255, 255, 0.45);
+  font-size: 8px;
+}
+.stoke-legend-row {
   display: flex;
-  flex-direction: column;
-  gap: 10px;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin-top: 10px;
 }
-.stoke-row {
-  display: grid;
-  grid-template-columns: 92px 1fr auto;
-  align-items: center;
-  gap: 10px;
+.stoke-legend-item {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 0.82em;
+  color: #cbd5e1;
 }
-.stoke-row-active .stoke-label {
+.stoke-legend-active {
   color: #fff;
   font-weight: 700;
 }
-.stoke-label {
-  font-size: 0.85em;
-  color: #cbd5e1;
+.stoke-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  align-self: center;
+  flex: 0 0 auto;
+}
+.stoke-legend-label {
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
-.stoke-crown {
-  font-size: 0.9em;
-}
-.stoke-track {
-  position: relative;
-  height: 12px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.08);
-  overflow: hidden;
-}
-.stoke-fill {
-  position: absolute;
-  left: 0;
-  top: 0;
-  bottom: 0;
-  border-radius: 999px;
-  transition: width 0.6s cubic-bezier(0.22, 1, 0.36, 1);
-  box-shadow: 0 0 10px rgba(255, 106, 61, 0.35);
-}
-.stoke-val {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  line-height: 1.1;
-  min-width: 56px;
-}
-.stoke-val {
+.stoke-legend-val {
   font-weight: 800;
-  font-size: 1.05em;
   font-variant-numeric: tabular-nums;
 }
-.stoke-word {
-  font-size: 0.62em;
-  font-weight: 600;
+.stoke-legend-word {
+  font-size: 0.72em;
   text-transform: uppercase;
-  letter-spacing: 0.05em;
-  opacity: 0.85;
+  letter-spacing: 0.04em;
+  opacity: 0.7;
 }
 @media (max-width: 520px) {
-  .stoke-row {
-    grid-template-columns: 74px 1fr auto;
-    gap: 8px;
+  .stoke-legend-row {
+    gap: 6px 12px;
   }
-  .stoke-label {
-    font-size: 0.8em;
+  .stoke-legend-item {
+    font-size: 0.78em;
   }
 }
