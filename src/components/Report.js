@@ -229,6 +229,7 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
   const [starredRoutes, setStarredRoutes] = useState([]);
   const [photoWall, setPhotoWall] = useState(null); // null = not fetched for this place/activity
   const [photoWallLoading, setPhotoWallLoading] = useState(false);
+  const [photoRoute, setPhotoRoute] = useState(null); // non-null = photo wall scoped to one route
   const [showAdmin, setShowAdmin] = useState(false);
   const [adminKey, setAdminKey] = useState(() => localStorage.getItem('ss_admin_key') || '');
   const [adminStats, setAdminStats] = useState(null);
@@ -394,14 +395,27 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
   // Photo firehose: pages of ~100, back as far as the reports go
   useEffect(() => {
     setPhotoWall(null);
+    setPhotoRoute(null);
   }, [place, activity]);
+
+  // Open the photo wall scoped to a single route (from the all-routes modal).
+  const openRoutePhotos = (routeName) => {
+    setPhotoWall(null);
+    setPhotoRoute(routeName);
+    setShowAllRoutes(false);
+    setShowPhotoWall(true);
+  };
 
   const fetchPhotoPage = (before) => {
     setPhotoWallLoading(true);
     axios
       .get(
         `${API_BASE_URL}/api/photos/${encodeURIComponent(place)}/${encodeURIComponent(activity)}` +
-          (before ? `?before=${before}` : '')
+          '?' +
+          [
+            before ? `before=${before}` : '',
+            photoRoute ? `route=${encodeURIComponent(photoRoute)}` : '',
+          ].filter(Boolean).join('&')
       )
       .then((res) => {
         const incoming = Array.isArray(res.data?.photos) ? res.data.photos : [];
@@ -1448,13 +1462,6 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
                   <p className="rate-limit-modal-text last-skied-hint">
                     Skier activity by day — click a colored day to open that report.
                   </p>
-                  <button
-                    type="button"
-                    className="feature-request-send all-routes-photos-btn"
-                    onClick={() => { setShowAllRoutes(false); setShowPhotoWall(true); }}
-                  >
-                    📷 Show all photos
-                  </button>
                   <input
                     type="text"
                     className="all-routes-search"
@@ -1502,6 +1509,16 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
                           <span className="all-routes-when">
                             {entry.lastSkied ? lastSkiedLabel(entry.lastSkied) : 'not skied recently'}
                           </span>
+                          {entry.dates.length > 0 && (
+                            <button
+                              type="button"
+                              className="all-routes-photos-btn"
+                              onClick={() => openRoutePhotos(entry.route)}
+                              title={`Photos from ${entry.route}`}
+                            >
+                              📷 Photos
+                            </button>
+                          )}
                         </div>
                         {renderSnowLine(entry.route)}
                         <div className="all-routes-detail">
@@ -1522,7 +1539,7 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
       {showPhotoWall && (
         <div
           className="rate-limit-modal-overlay"
-          onClick={() => setShowPhotoWall(false)}
+          onClick={() => { setShowPhotoWall(false); setPhotoRoute(null); }}
           role="dialog"
           aria-label="Recent photos"
         >
@@ -1533,12 +1550,12 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
             <button
               type="button"
               className="rate-limit-modal-close"
-              onClick={() => setShowPhotoWall(false)}
+              onClick={() => { setShowPhotoWall(false); setPhotoRoute(null); }}
               aria-label="Close"
             >
               ×
             </button>
-            <h3 className="rate-limit-modal-title">Photos — {place}</h3>
+            <h3 className="rate-limit-modal-title">Photos — {photoRoute || place}</h3>
             {photoWallLoading && (!photoWall || photoWall.photos.length === 0) && (
               <p className="rate-limit-modal-text">Loading…</p>
             )}
@@ -1567,6 +1584,7 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
                         title="Open this day's report"
                         onClick={() => {
                           setShowPhotoWall(false);
+                          setPhotoRoute(null);
                           handleRouteDateClick(p.route, p.date);
                         }}
                       >

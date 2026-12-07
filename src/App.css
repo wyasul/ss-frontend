@@ -4103,8 +4103,20 @@ body, html {
 }
 
 .all-routes-photos-btn {
-  display: block;
-  margin: 2px 0 12px;
+  padding: 3px 10px;
+  font-size: 0.78em;
+  font-weight: 600;
+  color: #f16f0b;
+  background: rgba(241, 111, 11, 0.12);
+  border: 1px solid rgba(241, 111, 11, 0.35);
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.all-routes-photos-btn:hover {
+  background: rgba(241, 111, 11, 0.22);
 }
 
 /* 90-day hit grid (GitHub-contribution style, orange) */
