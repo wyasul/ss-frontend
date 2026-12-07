@@ -3,6 +3,7 @@ import { auth } from "./firebase";
 import { onAuthStateChanged, sendEmailVerification, signOut } from "firebase/auth";
 import Login from "./components/Login";
 import Report from "./components/Report";
+import StokeMeter from "./components/StokeMeter";
 import "./App.css";
 import moment from "moment-timezone";
 import { isMobileDevice } from "./utils";
@@ -555,6 +556,7 @@ const App = () => {
             )}
           </a>
         )}
+        <StokeMeter activity={activity} place={place} />
       </div>
       <Report
         activity={activity}

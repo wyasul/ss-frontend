@@ -35,11 +35,14 @@ const calculateAverageBearing = (polylines) => {
 
 const Map = ({ polylines, mapId, activityInfo, photos, displayImages, setDisplayImages, onMapError, size = 'default', onPolylineHover, getHeatTracks }) => {
   const isLarge = size === 'large';
+  // Mobile GPUs choke on 3D terrain + sky (extra DEM tiles + a terrain mesh per
+  // map); render a flat satellite map there so the tab doesn't run out of memory.
+  const lowPower = isMobileDevice();
   const mapContainer = useRef(null);
   const map = useRef(null);
   const markersRef = useRef([]);
   const popupRef = useRef(null);
-  const [is3D, setIs3D] = useState(true);
+  const [is3D, setIs3D] = useState(!isMobileDevice());
   const [isPhotoHovered, setIsPhotoHovered] = useState(false);
   const isPhotoHoveredRef = useRef(isPhotoHovered); // Ref to track hover state
   const lineColor = isLarge ? '#ff6b35' : '#f75002';
@@ -178,8 +181,9 @@ const Map = ({ polylines, mapId, activityInfo, photos, displayImages, setDisplay
           style: 'mapbox://styles/mapbox/satellite-v9',
           bounds: bounds,
           fitBoundsOptions: { padding: 75 },
-          pitch: 45,
-          bearing: averageBearing
+          pitch: lowPower ? 0 : 45,
+          bearing: lowPower ? 0 : averageBearing,
+          antialias: !lowPower,
         });
 
         map.current.on('load', () => {
@@ -187,7 +191,7 @@ const Map = ({ polylines, mapId, activityInfo, photos, displayImages, setDisplay
           addMapLayers();
           setupPolylines();
           updateMarkers();
-          toggle3D(true); // Initialize map in 3D view
+          if (!lowPower) toggle3D(true); // 3D view on desktop only
           requestAnimationFrame(() => map.current?.resize());
         });
       } catch (error) {
@@ -236,6 +240,7 @@ const Map = ({ polylines, mapId, activityInfo, photos, displayImages, setDisplay
 
   const addMapSources = () => {
     if (!map.current) return;
+    if (lowPower) return; // flat map on mobile — no DEM/terrain
     map.current.addSource('mapbox-dem', {
       type: 'raster-dem',
       url: 'mapbox://mapbox.terrain-rgb',
@@ -248,6 +253,7 @@ const Map = ({ polylines, mapId, activityInfo, photos, displayImages, setDisplay
 
   const addMapLayers = () => {
     if (!map.current) return;
+    if (lowPower) return; // no sky layer on mobile
     map.current.addLayer({
       id: 'sky',
       type: 'sky',

@@ -8,11 +8,35 @@ import Hls from 'hls.js';
 // Strava motion clips are short HLS (.m3u8) streams. Safari plays HLS natively;
 // other browsers need hls.js. Autoplay muted + loop so they feel like live photos.
 const VideoTile = ({ src, poster, className, onClick }) => {
+  const wrapRef = useRef(null);
   const ref = useRef(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
+  const [inView, setInView] = useState(false);
+
+  // Only mount the HLS stream while the tile is actually on screen. Many tiles
+  // all autoplaying at once spins up a MediaSource buffer per video and crashes
+  // mobile Safari; this caps active decoders to what's visible.
+  useEffect(() => {
+    const wrap = wrapRef.current;
+    if (!wrap || typeof IntersectionObserver === 'undefined') {
+      setInView(true); // no IO support → fall back to old always-on behavior
+      return undefined;
+    }
+    const io = new IntersectionObserver(
+      (entries) => entries.forEach((e) => setInView(e.isIntersecting)),
+      { rootMargin: '200px 0px', threshold: 0.1 }
+    );
+    io.observe(wrap);
+    return () => io.disconnect();
+  }, []);
+
   useEffect(() => {
     const video = ref.current;
     if (!video || !src) return undefined;
+    if (!inView) {
+      try { video.pause(); } catch (e) { /* ignore */ }
+      return undefined;
+    }
     setLoading(true);
     // Muted autoplay only fires if we call play() ourselves once media is ready.
     // With hls.js the source attaches after mount, so the `autoplay` attribute
@@ -23,7 +47,8 @@ const VideoTile = ({ src, poster, className, onClick }) => {
       video.src = src; // Safari / iOS native HLS
       video.addEventListener('loadedmetadata', tryPlay);
     } else if (Hls.isSupported()) {
-      hls = new Hls({ enableWorker: false });
+      // Keep buffers small so memory stays flat across many tiles.
+      hls = new Hls({ enableWorker: false, maxBufferLength: 10, backBufferLength: 0 });
       hls.loadSource(src);
       hls.attachMedia(video);
       hls.on(Hls.Events.MANIFEST_PARSED, tryPlay);
@@ -31,10 +56,13 @@ const VideoTile = ({ src, poster, className, onClick }) => {
     return () => {
       video.removeEventListener('loadedmetadata', tryPlay);
       if (hls) hls.destroy();
+      // Release the decoder + buffers when the tile scrolls away.
+      try { video.removeAttribute('src'); video.load(); } catch (e) { /* ignore */ }
     };
-  }, [src]);
+  }, [src, inView]);
+
   return (
-    <span className="video-tile">
+    <span className="video-tile" ref={wrapRef}>
       <video
         ref={ref}
         className={className}
@@ -42,13 +70,12 @@ const VideoTile = ({ src, poster, className, onClick }) => {
         muted
         loop
         playsInline
-        autoPlay
-        preload="metadata"
+        preload="none"
         onPlaying={() => setLoading(false)}
         onCanPlay={() => setLoading(false)}
         onClick={onClick}
       />
-      {loading && <span className="video-spinner" aria-label="Loading video" />}
+      {loading && inView && <span className="video-spinner" aria-label="Loading video" />}
     </span>
   );
 };
@@ -2327,13 +2354,7 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
                   <p className="sketch-modal-activity">
                     <a href={au.url} target="_blank" rel="noreferrer">"{au.activityName}"</a>
                     <span className="sketch-modal-route"> · {biggestSketchball.route}</span>
-                    {au.athlete && au.athlete.trim().toLowerCase() === 'wyatt sullivan' && (
-                      <span className="sketch-modal-route"> · {au.athlete}</span>
-                    )}
                   </p>
-                  {au.athlete && au.athlete.trim().toLowerCase() === 'wyatt sullivan' && (
-                    <p className="sketch-modal-note">💀 The creator of this website. Ironic.</p>
-                  )}
                   {getActivityDescription(au) && (
                     <p className="sketch-modal-desc">{getActivityDescription(au)}</p>
                   )}
