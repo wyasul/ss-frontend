@@ -91,8 +91,26 @@ const StokeMeter = ({ activity, place, days = 7 }) => {
               const color = PLACE_COLORS[p.place] || "#9ca3af";
               const segs = segmentsFor(p.series || []);
               const active = p.place === place;
+              // Full path through every day that HAS data (skipping gaps),
+              // drawn dashed underneath — it only shows in the gaps, since the
+              // solid segments cover the rest. Signals "no data that day"
+              // without pretending the line plunged to zero.
+              const bridge = (p.series || [])
+                .map((d, i) => (d.stoke == null ? null : [x(i), y(d.stoke)]))
+                .filter(Boolean);
               return (
                 <g key={p.place} opacity={active || !place ? 1 : 0.7}>
+                  {bridge.length > 1 && (
+                    <polyline
+                      points={bridge.map((pt) => pt.join(",")).join(" ")}
+                      fill="none"
+                      stroke={color}
+                      strokeWidth={active ? 1.6 : 1.1}
+                      strokeDasharray="2 4"
+                      strokeLinecap="round"
+                      opacity="0.5"
+                    />
+                  )}
                   {segs.map((seg, si) => (
                     <polyline
                       key={si}
