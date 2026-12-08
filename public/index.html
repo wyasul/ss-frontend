@@ -4,8 +4,12 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <link rel="icon" type="image/png" href="/favicon.png" />
-  <title>StravaStalker — Conditions Beta</title>
-  <meta name="description" content="Backcountry conditions beta: who skied it, how it skied, how much it snowed. Salt Lake, Jackson, Rogers Pass.">
+  <link rel="canonical" href="https://www.stravastalker.com/" />
+  <title>Strava Stalker — Backcountry Ski Conditions for Salt Lake, Jackson & Rogers Pass</title>
+  <meta name="description" content="Strava Stalker: daily backcountry ski conditions beta — who skied it, how it skied, and how much it snowed, for Salt Lake, Jackson, and Rogers Pass.">
+  <meta name="robots" content="index, follow">
+  <!-- Google Search Console: replace CONTENT with the token from your GSC "HTML tag" verification, then redeploy.
+  <meta name="google-site-verification" content="PASTE_TOKEN_HERE"> -->
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="StravaStalker">
   <meta property="og:title" content="StravaStalker — Conditions Beta">
@@ -20,9 +24,24 @@
   <meta name="twitter:image" content="https://stravastalker-05fece4b00b5.herokuapp.com/api/og-card.png">
   <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;700&family=Open+Sans:wght@400;700&family=Lato:wght@400;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebSite",
+    "name": "Strava Stalker",
+    "alternateName": "StravaStalker",
+    "url": "https://www.stravastalker.com/",
+    "description": "Daily backcountry ski conditions beta for Salt Lake, Jackson, and Rogers Pass — who skied it, how it skied, and how much it snowed."
+  }
+  </script>
 </head>
 <body>
-  <noscript>You need to enable JavaScript to run this app.</noscript>
-  <div id="root"></div>
+  <div id="root">
+    <!-- Crawlable fallback: React replaces this on load; search engines and
+         no-JS clients still get brand text and a one-line description. -->
+    <h1>Strava Stalker</h1>
+    <p>Daily backcountry ski conditions beta for Salt Lake, Jackson, and Rogers Pass — who skied it, how it skied, and how much it snowed.</p>
+    <noscript>Enable JavaScript to use the live Strava Stalker map and reports.</noscript>
+  </div>
 </body>
 </html>
