@@ -577,6 +577,7 @@ const App = () => {
         setShowPhotoWall={setShowPhotoWall}
         showBiggestSketchball={showBiggestSketchball}
         setShowBiggestSketchball={setShowBiggestSketchball}
+        avyDanger={avy?.dangerLevel ?? null}
       />
     </div>
   );

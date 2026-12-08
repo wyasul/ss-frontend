@@ -3720,12 +3720,21 @@ body, html {
   padding: 3px 0 0;
   cursor: pointer;
   text-align: left;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
-.photo-wall-caption:hover {
+.photo-wall-caption-route {
+  display: block;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.photo-wall-caption-date {
+  display: block;
+  color: rgba(255, 255, 255, 0.5);
+  margin-top: 1px;
+}
+
+.photo-wall-caption:hover .photo-wall-caption-route {
   color: #f16f0b;
 }
 

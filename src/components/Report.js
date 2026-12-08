@@ -219,7 +219,7 @@ const getTodayLocalYYYYMMDD = () => {
   return `${y}-${m}-${day}`;
 };
 
-const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavbar, submitterEmail, onSelectDate, showLastSkied, setShowLastSkied, showAllRoutes, setShowAllRoutes, showPhotoWall, setShowPhotoWall, showBiggestSketchball, setShowBiggestSketchball, userUid }) => {
+const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavbar, submitterEmail, onSelectDate, showLastSkied, setShowLastSkied, showAllRoutes, setShowAllRoutes, showPhotoWall, setShowPhotoWall, showBiggestSketchball, setShowBiggestSketchball, avyDanger, userUid }) => {
   const [report, setReport] = useState(null);
   const [reportOrder, setReportOrder] = useState([]); // explicit order: most photos first, 10420 last
   const [error, setError] = useState(null);
@@ -1588,7 +1588,12 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
                           handleRouteDateClick(p.route, p.date);
                         }}
                       >
-                        {p.route} · {String(p.date).slice(5).replace('-', '/')}
+                        <span className="photo-wall-caption-route">{p.route}</span>
+                        <span className="photo-wall-caption-date">
+                          {new Date(`${p.date}T12:00:00`).toLocaleDateString(undefined, {
+                            month: 'short', day: 'numeric', year: 'numeric',
+                          })}
+                        </span>
                       </button>
                     </figcaption>
                   </figure>
@@ -2247,6 +2252,7 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
   const ASPECT_SHORT = { north: 'N', northeast: 'NE', east: 'E', southeast: 'SE', south: 'S', southwest: 'SW', west: 'W', northwest: 'NW' };
   const BAND_LABEL = { upper: 'above treeline', middle: 'near treeline', lower: 'below treeline' };
   const DANGER_NAMES = { 1: 'Low', 2: 'Moderate', 3: 'Considerable', 4: 'High', 5: 'Extreme' };
+  const CONSIDERABLE_LEVEL = 3; // award only fires at Considerable (3) and above
   const sanitizeId = (str) => {
     return str.replace(/[^a-z0-9]/gi, '_').toLowerCase();
   };
@@ -2347,9 +2353,18 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
             </button>
             <h3 className="rate-limit-modal-title">💀 Sketchball of the Day — {place}</h3>
             {!biggestSketchball ? (
-              <p className="rate-limit-modal-text">
-                No sketchballs today. Everyone kept it pretty tame.
-              </p>
+              // On Considerable+ days a clean slate means people genuinely held
+              // back. On Low/Moderate days there's simply nothing to flag (the
+              // award only fires on Considerable+), so say what the danger was.
+              avyDanger >= 1 && avyDanger < CONSIDERABLE_LEVEL ? (
+                <p className="rate-limit-modal-text">
+                  Avy danger was {DANGER_NAMES[avyDanger]} today — nothing sketchy to flag.
+                </p>
+              ) : (
+                <p className="rate-limit-modal-text">
+                  No sketchballs today. Everyone kept it pretty tame.
+                </p>
+              )
             ) : (() => {
               const au = biggestSketchball.url;
               const i = au.sketchballInfo || {};
