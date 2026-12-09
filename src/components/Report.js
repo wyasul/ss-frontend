@@ -219,7 +219,7 @@ const getTodayLocalYYYYMMDD = () => {
   return `${y}-${m}-${day}`;
 };
 
-const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavbar, submitterEmail, onSelectDate, showLastSkied, setShowLastSkied, showAllRoutes, setShowAllRoutes, showPhotoWall, setShowPhotoWall, showBiggestSketchball, setShowBiggestSketchball, avyDanger, userUid }) => {
+const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavbar, submitterEmail, onSelectDate, showLastSkied, setShowLastSkied, showAllRoutes, setShowAllRoutes, showPhotoWall, setShowPhotoWall, showBiggestSketchball, setShowBiggestSketchball, showReportsFeed, setShowReportsFeed, avyDanger, userUid }) => {
   const [report, setReport] = useState(null);
   const [reportOrder, setReportOrder] = useState([]); // explicit order: most photos first, 10420 last
   const [error, setError] = useState(null);
@@ -406,44 +406,78 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
     setShowPhotoWall(true);
   };
 
-  // ---- Trip reports (community route log) --------------------------------
+  // ---- Trip reports (community message board) ----------------------------
   const REPORT_TAGS = ['powder', 'wind', 'crust', 'icy', 'wet', 'corn', 'slab', 'chalk', 'variable', 'tracked-out', 'stable'];
   const [allReports, setAllReports] = useState([]);
   const [reportsLoaded, setReportsLoaded] = useState(false);
-  const [reportThreadRoute, setReportThreadRoute] = useState(null); // route whose thread is open
+  const [reportThreadRoute, setReportThreadRoute] = useState(null); // route whose board is open (per-route)
   const [reportText, setReportText] = useState('');
   const [reportTags, setReportTags] = useState([]);
   const [reportDate, setReportDate] = useState('');
   const [reportPosting, setReportPosting] = useState(false);
   const [reportPostError, setReportPostError] = useState(null);
+  // Replies
+  const [replyTo, setReplyTo] = useState(null); // top-level report id being replied to
+  const [replyText, setReplyText] = useState('');
+  const [replyPosting, setReplyPosting] = useState(false);
+
+  const reportsOpen = showAllRoutes || showReportsFeed;
 
   // One fetch per place/activity gives every route's reports; we group client-side.
   useEffect(() => {
     setAllReports([]);
     setReportsLoaded(false);
     setReportThreadRoute(null);
-    if (!showAllRoutes) return;
+    setReplyTo(null);
+    if (!reportsOpen) return;
     let cancelled = false;
     axios
       .get(`${API_BASE_URL}/api/reports/${encodeURIComponent(place)}/${encodeURIComponent(activity)}?limit=100`)
       .then((res) => { if (!cancelled) { setAllReports(res.data.reports || []); setReportsLoaded(true); } })
       .catch(() => { if (!cancelled) setReportsLoaded(true); });
     return () => { cancelled = true; };
-  }, [place, activity, showAllRoutes]);
+  }, [place, activity, reportsOpen]);
 
+  // Counts shown on route rows = top-level reports only (threads, not replies).
   const reportCountByRoute = useMemo(() => {
     const m = {};
-    for (const r of allReports) m[r.route] = (m[r.route] || 0) + 1;
+    for (const r of allReports) if (!r.parentId) m[r.route] = (m[r.route] || 0) + 1;
     return m;
   }, [allReports]);
 
-  const reportsForRoute = (route) => allReports.filter((r) => r.route === route);
+  // Replies grouped under their parent, oldest-first (chat order).
+  const repliesByParent = useMemo(() => {
+    const m = {};
+    for (const r of allReports) {
+      if (r.parentId) (m[r.parentId] = m[r.parentId] || []).push(r);
+    }
+    for (const k of Object.keys(m)) {
+      m[k].sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt));
+    }
+    return m;
+  }, [allReports]);
+
+  // Top-level reports (newest-first from the server), optionally scoped to a route.
+  const topLevelReports = (route) =>
+    allReports.filter((r) => !r.parentId && (!route || r.route === route));
+
+  const avatarInitials = (name) =>
+    (name || '?').trim().split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase() || '?';
+  const avatarColor = (name) => {
+    let h = 0;
+    const s = name || '?';
+    for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) % 360;
+    return `hsl(${h}, 42%, 42%)`;
+  };
+  const fmtDay = (d) => new Date(`${d}T12:00:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+  const fmtStamp = (iso) => new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 
   const openReports = (route) => {
     setReportThreadRoute(route);
     setReportText('');
     setReportTags([]);
     setReportPostError(null);
+    setReplyTo(null);
     setReportDate(new Date().toLocaleDateString('en-CA')); // YYYY-MM-DD, local day
   };
 
@@ -480,6 +514,28 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
     }
   };
 
+  const submitReply = async (parent) => {
+    const user = auth.currentUser;
+    if (!user || !replyText.trim()) return;
+    setReplyPosting(true);
+    try {
+      const token = await user.getIdToken();
+      const res = await axios.post(
+        `${API_BASE_URL}/api/reports`,
+        { place, activity, route: parent.route, text: replyText.trim(), parentId: parent.id },
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+      setAllReports((prev) => [...prev, res.data.report]);
+      setReplyText('');
+      setReplyTo(null);
+      trackEvent('trip_report_reply', { place, route: parent.route });
+    } catch (e) {
+      /* keep the box open on failure so the text isn't lost */
+    } finally {
+      setReplyPosting(false);
+    }
+  };
+
   const deleteReport = async (id) => {
     const user = auth.currentUser;
     if (!user) return;
@@ -488,10 +544,95 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
       await axios.delete(`${API_BASE_URL}/api/reports/${encodeURIComponent(id)}`, {
         headers: { Authorization: `Bearer ${token}` },
       });
-      setAllReports((prev) => prev.filter((r) => r.id !== id));
+      // Drop the report and any replies to it (server cascades; mirror locally).
+      setAllReports((prev) => prev.filter((r) => r.id !== id && r.parentId !== id));
     } catch (e) {
       /* leave it; a failed delete just means the row stays */
     }
+  };
+
+  // One message card (top-level or reply). showRoute labels it with its route
+  // (used in the site-wide feed where threads from many routes are mixed).
+  const renderMessage = (r, { isReply = false, showRoute = false } = {}) => (
+    <div key={r.id} className={`report-msg${isReply ? ' report-msg-reply' : ''}`}>
+      <div className="report-avatar" style={{ background: avatarColor(r.author) }}>
+        {avatarInitials(r.author)}
+      </div>
+      <div className="report-msg-body">
+        <div className="report-msg-head">
+          <span className="report-author">{r.author || 'Anonymous'}</span>
+          <span className="report-date">{isReply ? fmtStamp(r.createdAt) : `skied ${fmtDay(r.date)}`}</span>
+          {userUid && r.uid === userUid && (
+            <button
+              type="button"
+              className="report-delete"
+              onClick={() => deleteReport(r.id)}
+              title="Delete"
+              aria-label="Delete your post"
+            >
+              🗑
+            </button>
+          )}
+        </div>
+        {!isReply && showRoute && (
+          <button
+            type="button"
+            className="report-route-chip"
+            onClick={() => { setShowReportsFeed(false); openReports(r.route); }}
+            title={`Open ${r.route}`}
+          >
+            {r.route}
+          </button>
+        )}
+        {!isReply && r.tags && r.tags.length > 0 && (
+          <div className="report-item-tags">
+            {r.tags.map((t) => <span key={t} className="report-item-tag">{t}</span>)}
+          </div>
+        )}
+        {r.text && <p className="report-text">{r.text}</p>}
+      </div>
+    </div>
+  );
+
+  // A thread = one top-level report, its replies, and a reply affordance.
+  const renderThread = (top, { showRoute = false } = {}) => {
+    const replies = repliesByParent[top.id] || [];
+    return (
+      <div key={top.id} className="report-thread-group">
+        {renderMessage(top, { showRoute })}
+        {replies.length > 0 && (
+          <div className="report-replies">
+            {replies.map((rep) => renderMessage(rep, { isReply: true }))}
+          </div>
+        )}
+        {userUid && (
+          replyTo === top.id ? (
+            <div className="report-reply-box">
+              <textarea
+                className="report-textarea report-reply-textarea"
+                placeholder="Reply…"
+                value={replyText}
+                onChange={(e) => setReplyText(e.target.value)}
+                maxLength={1000}
+                autoFocus
+              />
+              <div className="report-reply-actions">
+                <button type="button" className="report-reply-cancel" onClick={() => { setReplyTo(null); setReplyText(''); }}>
+                  Cancel
+                </button>
+                <button type="button" className="report-post-btn report-reply-send" onClick={() => submitReply(top)} disabled={replyPosting}>
+                  {replyPosting ? '…' : 'Reply'}
+                </button>
+              </div>
+            </div>
+          ) : (
+            <button type="button" className="report-reply-btn" onClick={() => { setReplyTo(top.id); setReplyText(''); }}>
+              ↩ Reply
+            </button>
+          )
+        )}
+      </div>
+    );
   };
 
   const fetchPhotoPage = (before) => {
@@ -1705,42 +1846,51 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
 
             <div className="report-thread">
               {(() => {
-                const list = reportsForRoute(reportThreadRoute);
                 if (!reportsLoaded) return <p className="rate-limit-modal-text">Loading…</p>;
-                if (list.length === 0) {
+                const tops = topLevelReports(reportThreadRoute);
+                if (tops.length === 0) {
                   return <p className="rate-limit-modal-text">No reports yet. Be the first to log this line.</p>;
                 }
-                return list.map((r) => (
-                  <div key={r.id} className="report-item">
-                    <div className="report-item-head">
-                      <span className="report-author">{r.author || 'Anonymous'}</span>
-                      <span className="report-date">
-                        {new Date(`${r.date}T12:00:00`).toLocaleDateString(undefined, {
-                          month: 'short', day: 'numeric', year: 'numeric',
-                        })}
-                      </span>
-                      {r.tags && r.tags.length > 0 && (
-                        <span className="report-item-tags">
-                          {r.tags.map((t) => (
-                            <span key={t} className="report-item-tag">{t}</span>
-                          ))}
-                        </span>
-                      )}
-                      {userUid && r.uid === userUid && (
-                        <button
-                          type="button"
-                          className="report-delete"
-                          onClick={() => deleteReport(r.id)}
-                          title="Delete your report"
-                          aria-label="Delete your report"
-                        >
-                          🗑
-                        </button>
-                      )}
-                    </div>
-                    {r.text && <p className="report-text">{r.text}</p>}
-                  </div>
-                ));
+                return tops.map((top) => renderThread(top));
+              })()}
+            </div>
+          </div>
+        </div>
+      )}
+      {showReportsFeed && (
+        <div
+          className="rate-limit-modal-overlay"
+          onClick={() => setShowReportsFeed(false)}
+          role="dialog"
+          aria-label="Trip reports"
+        >
+          <div
+            className="rate-limit-modal-content reports-modal-content"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              type="button"
+              className="rate-limit-modal-close"
+              onClick={() => setShowReportsFeed(false)}
+              aria-label="Close"
+            >
+              ×
+            </button>
+            <h3 className="rate-limit-modal-title">Trip reports — {place}</h3>
+            <p className="report-feed-sub">
+              Latest from every route. To start a new one, open{' '}
+              <button type="button" className="report-inline-link" onClick={() => { setShowReportsFeed(false); setShowAllRoutes(true); }}>
+                All routes
+              </button>{' '}and pick a line.
+            </p>
+            <div className="report-thread">
+              {(() => {
+                if (!reportsLoaded) return <p className="rate-limit-modal-text">Loading…</p>;
+                const tops = topLevelReports(null);
+                if (tops.length === 0) {
+                  return <p className="rate-limit-modal-text">No reports yet anywhere. Be the first — open All routes and log a line.</p>;
+                }
+                return tops.map((top) => renderThread(top, { showRoute: true }));
               })()}
             </div>
           </div>

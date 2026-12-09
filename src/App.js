@@ -96,6 +96,7 @@ const App = () => {
   const [showAllRoutes, setShowAllRoutes] = useState(false);
   const [showPhotoWall, setShowPhotoWall] = useState(false);
   const [showBiggestSketchball, setShowBiggestSketchball] = useState(false);
+  const [showReportsFeed, setShowReportsFeed] = useState(false);
   const [showHelpModal, setShowHelpModal] = useState(false);
   // Liability disclaimer: show a blocking acknowledgment on first visit.
   // Default to showing it if storage can't be read (conservative).
@@ -560,6 +561,14 @@ const App = () => {
           >
             💀 Sketchball of the Day
           </button>
+          <button
+            type="button"
+            className="last-skied-cta"
+            onClick={() => setShowReportsFeed(true)}
+            disabled={loading}
+          >
+            💬 Trip reports
+          </button>
         </div>
         {avy && (
           <a
@@ -602,6 +611,8 @@ const App = () => {
         setShowAllRoutes={setShowAllRoutes}
         showPhotoWall={showPhotoWall}
         setShowPhotoWall={setShowPhotoWall}
+        showReportsFeed={showReportsFeed}
+        setShowReportsFeed={setShowReportsFeed}
         showBiggestSketchball={showBiggestSketchball}
         setShowBiggestSketchball={setShowBiggestSketchball}
         avyDanger={avy?.dangerLevel ?? null}
