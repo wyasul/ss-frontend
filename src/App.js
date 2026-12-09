@@ -97,6 +97,15 @@ const App = () => {
   const [showPhotoWall, setShowPhotoWall] = useState(false);
   const [showBiggestSketchball, setShowBiggestSketchball] = useState(false);
   const [showHelpModal, setShowHelpModal] = useState(false);
+  // Liability disclaimer: show a blocking acknowledgment on first visit.
+  // Default to showing it if storage can't be read (conservative).
+  const [disclaimerAck, setDisclaimerAck] = useState(() => {
+    try { return localStorage.getItem('ss_disclaimer_ack') === '1'; } catch (e) { return false; }
+  });
+  const acknowledgeDisclaimer = () => {
+    try { localStorage.setItem('ss_disclaimer_ack', '1'); } catch (e) { /* ignore */ }
+    setDisclaimerAck(true);
+  };
   const [helpModalVisible, setHelpModalVisible] = useState(false);
   const [helpModalShouldShow, setHelpModalShouldShow] = useState(false);
   const [pulseDone, setPulseDone] = useState(false);
@@ -274,6 +283,24 @@ const App = () => {
 
   return (
     <div className="app-container">
+      {/* First-visit liability disclaimer — must be acknowledged */}
+      {!disclaimerAck && (
+        <div className="disclaimer-overlay" role="dialog" aria-modal="true" aria-label="Disclaimer">
+          <div className="disclaimer-modal">
+            <h2 className="disclaimer-title">Before you use StravaStalker</h2>
+            <p className="disclaimer-body">
+              This website provides historical recreational activity information for
+              informational purposes only. Recent activity on a route does not establish
+              current conditions, accessibility, or safety. Conditions can change rapidly.
+              Users are solely responsible for independently evaluating terrain, weather,
+              avalanche hazards, and other risks.
+            </p>
+            <button type="button" className="disclaimer-ack-btn" onClick={acknowledgeDisclaimer}>
+              I understand
+            </button>
+          </div>
+        </div>
+      )}
       {/* Help Modal */}
       {helpModalVisible && (
         <div
@@ -579,6 +606,12 @@ const App = () => {
         setShowBiggestSketchball={setShowBiggestSketchball}
         avyDanger={avy?.dangerLevel ?? null}
       />
+      <footer className="site-disclaimer">
+        Historical recreational activity, for informational purposes only. Recent
+        activity does <strong>not</strong> establish current conditions, accessibility,
+        or safety — conditions change rapidly. You are solely responsible for
+        independently evaluating terrain, weather, avalanche hazards, and other risks.
+      </footer>
     </div>
   );
 };
