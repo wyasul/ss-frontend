@@ -11,6 +11,27 @@ const PLACE_COLORS = {
   "Rogers Pass, BC": "#b580ff",
 };
 
+// Mirror of the server's stokeWord() so the legend word matches the value we
+// show (the latest plotted point), not the 7-day overall aggregate.
+const stokeWord = (s) => {
+  if (s == null) return "No data";
+  if (s >= 85) return "Sending";
+  if (s >= 70) return "Stoked";
+  if (s >= 55) return "Psyched";
+  if (s >= 40) return "Decent";
+  if (s >= 25) return "Meh";
+  return "Bleak";
+};
+
+// The most recent day that actually has a value — this is the point at the far
+// right of each line, so the legend reads off the graph.
+const latestStoke = (series) => {
+  for (let i = (series || []).length - 1; i >= 0; i--) {
+    if (series[i]?.stoke != null) return series[i].stoke;
+  }
+  return null;
+};
+
 // SVG geometry
 const W = 320, H = 130;
 const PAD_L = 26, PAD_R = 10, PAD_T = 12, PAD_B = 26;
@@ -136,14 +157,15 @@ const StokeMeter = ({ activity, place, days = 7 }) => {
             {places.map((p) => {
               const color = PLACE_COLORS[p.place] || "#9ca3af";
               const active = p.place === place;
+              const latest = latestStoke(p.series);
               return (
                 <div key={p.place} className={`stoke-legend-item${active ? " stoke-legend-active" : ""}`}>
                   <span className="stoke-dot" style={{ background: color }} />
                   <span className="stoke-legend-label">{p.label}</span>
                   <span className="stoke-legend-val" style={{ color }}>
-                    {p.stoke == null ? "—" : p.stoke}
+                    {latest == null ? "—" : latest}
                   </span>
-                  <span className="stoke-legend-word">{p.word}</span>
+                  <span className="stoke-legend-word">{stokeWord(latest)}</span>
                 </div>
               );
             })}
