@@ -80,7 +80,7 @@ const VideoTile = ({ src, poster, className, onClick }) => {
 };
 import { isMobileDevice } from '../utils';
 import { trackEvent } from '../analytics';
-import { db } from '../firebase';
+import { db, auth } from '../firebase';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
 import doIt from '../assets/sounds/do-it.wav';
 import rightOn from '../assets/sounds/right-on.wav';
@@ -404,6 +404,94 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
     setPhotoRoute(routeName);
     setShowAllRoutes(false);
     setShowPhotoWall(true);
+  };
+
+  // ---- Trip reports (community route log) --------------------------------
+  const REPORT_TAGS = ['powder', 'wind', 'crust', 'icy', 'wet', 'corn', 'slab', 'chalk', 'variable', 'tracked-out', 'stable'];
+  const [allReports, setAllReports] = useState([]);
+  const [reportsLoaded, setReportsLoaded] = useState(false);
+  const [reportThreadRoute, setReportThreadRoute] = useState(null); // route whose thread is open
+  const [reportText, setReportText] = useState('');
+  const [reportTags, setReportTags] = useState([]);
+  const [reportDate, setReportDate] = useState('');
+  const [reportPosting, setReportPosting] = useState(false);
+  const [reportPostError, setReportPostError] = useState(null);
+
+  // One fetch per place/activity gives every route's reports; we group client-side.
+  useEffect(() => {
+    setAllReports([]);
+    setReportsLoaded(false);
+    setReportThreadRoute(null);
+    if (!showAllRoutes) return;
+    let cancelled = false;
+    axios
+      .get(`${API_BASE_URL}/api/reports/${encodeURIComponent(place)}/${encodeURIComponent(activity)}?limit=100`)
+      .then((res) => { if (!cancelled) { setAllReports(res.data.reports || []); setReportsLoaded(true); } })
+      .catch(() => { if (!cancelled) setReportsLoaded(true); });
+    return () => { cancelled = true; };
+  }, [place, activity, showAllRoutes]);
+
+  const reportCountByRoute = useMemo(() => {
+    const m = {};
+    for (const r of allReports) m[r.route] = (m[r.route] || 0) + 1;
+    return m;
+  }, [allReports]);
+
+  const reportsForRoute = (route) => allReports.filter((r) => r.route === route);
+
+  const openReports = (route) => {
+    setReportThreadRoute(route);
+    setReportText('');
+    setReportTags([]);
+    setReportPostError(null);
+    setReportDate(new Date().toLocaleDateString('en-CA')); // YYYY-MM-DD, local day
+  };
+
+  const toggleReportTag = (t) => {
+    setReportTags((prev) =>
+      prev.includes(t) ? prev.filter((x) => x !== t) : prev.length < 6 ? [...prev, t] : prev
+    );
+  };
+
+  const postReport = async (route) => {
+    const user = auth.currentUser;
+    if (!user) { setReportPostError('Sign in to post a report.'); return; }
+    if (!reportText.trim() && reportTags.length === 0) {
+      setReportPostError('Add a note or at least one tag.');
+      return;
+    }
+    setReportPosting(true);
+    setReportPostError(null);
+    try {
+      const token = await user.getIdToken();
+      const res = await axios.post(
+        `${API_BASE_URL}/api/reports`,
+        { place, activity, route, text: reportText.trim(), tags: reportTags, date: reportDate || undefined },
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+      setAllReports((prev) => [res.data.report, ...prev]);
+      setReportText('');
+      setReportTags([]);
+      trackEvent('trip_report_posted', { place, route });
+    } catch (e) {
+      setReportPostError(e?.response?.data?.error || 'Could not post — try again.');
+    } finally {
+      setReportPosting(false);
+    }
+  };
+
+  const deleteReport = async (id) => {
+    const user = auth.currentUser;
+    if (!user) return;
+    try {
+      const token = await user.getIdToken();
+      await axios.delete(`${API_BASE_URL}/api/reports/${encodeURIComponent(id)}`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      setAllReports((prev) => prev.filter((r) => r.id !== id));
+    } catch (e) {
+      /* leave it; a failed delete just means the row stays */
+    }
   };
 
   const fetchPhotoPage = (before) => {
@@ -1519,6 +1607,17 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
                               📷 Photos
                             </button>
                           )}
+                          <button
+                            type="button"
+                            className={`all-routes-reports-btn${(reportCountByRoute[entry.route] || 0) > 0 ? ' all-routes-reports-btn-has' : ''}`}
+                            onClick={() => openReports(entry.route)}
+                            title={`Trip reports for ${entry.route}`}
+                          >
+                            💬 {(() => {
+                              const c = reportCountByRoute[entry.route] || 0;
+                              return c > 0 ? `${c} report${c === 1 ? '' : 's'}` : 'Reports';
+                            })()}
+                          </button>
                         </div>
                         {renderSnowLine(entry.route)}
                         <div className="all-routes-detail">
@@ -1533,6 +1632,117 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
                 </>
               )
             )}
+          </div>
+        </div>
+      )}
+      {reportThreadRoute && (
+        <div
+          className="rate-limit-modal-overlay"
+          onClick={() => setReportThreadRoute(null)}
+          role="dialog"
+          aria-label={`Trip reports for ${reportThreadRoute}`}
+        >
+          <div
+            className="rate-limit-modal-content reports-modal-content"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              type="button"
+              className="rate-limit-modal-close"
+              onClick={() => setReportThreadRoute(null)}
+              aria-label="Close"
+            >
+              ×
+            </button>
+            <h3 className="rate-limit-modal-title">Reports — {reportThreadRoute}</h3>
+
+            {userUid ? (
+              <div className="report-composer">
+                <textarea
+                  className="report-textarea"
+                  placeholder="How'd it ski? Snow, hazards, approach, exit…"
+                  value={reportText}
+                  onChange={(e) => setReportText(e.target.value)}
+                  maxLength={1000}
+                />
+                <div className="report-tag-row">
+                  {REPORT_TAGS.map((t) => (
+                    <button
+                      key={t}
+                      type="button"
+                      className={`report-tag${reportTags.includes(t) ? ' report-tag-on' : ''}`}
+                      onClick={() => toggleReportTag(t)}
+                    >
+                      {t}
+                    </button>
+                  ))}
+                </div>
+                <div className="report-composer-foot">
+                  <label className="report-date-label">
+                    Day skied{' '}
+                    <input
+                      type="date"
+                      className="report-date-input"
+                      value={reportDate}
+                      max={new Date().toLocaleDateString('en-CA')}
+                      onChange={(e) => setReportDate(e.target.value)}
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    className="report-post-btn"
+                    onClick={() => postReport(reportThreadRoute)}
+                    disabled={reportPosting}
+                  >
+                    {reportPosting ? 'Posting…' : 'Post'}
+                  </button>
+                </div>
+                {reportPostError && <p className="report-error">{reportPostError}</p>}
+              </div>
+            ) : (
+              <p className="report-signin-note">Sign in to add a trip report. Anyone can read them.</p>
+            )}
+
+            <div className="report-thread">
+              {(() => {
+                const list = reportsForRoute(reportThreadRoute);
+                if (!reportsLoaded) return <p className="rate-limit-modal-text">Loading…</p>;
+                if (list.length === 0) {
+                  return <p className="rate-limit-modal-text">No reports yet. Be the first to log this line.</p>;
+                }
+                return list.map((r) => (
+                  <div key={r.id} className="report-item">
+                    <div className="report-item-head">
+                      <span className="report-author">{r.author || 'Anonymous'}</span>
+                      <span className="report-date">
+                        {new Date(`${r.date}T12:00:00`).toLocaleDateString(undefined, {
+                          month: 'short', day: 'numeric', year: 'numeric',
+                        })}
+                      </span>
+                      {r.tags && r.tags.length > 0 && (
+                        <span className="report-item-tags">
+                          {r.tags.map((t) => (
+                            <span key={t} className="report-item-tag">{t}</span>
+                          ))}
+                        </span>
+                      )}
+                      {userUid && r.uid === userUid && (
+                        <button
+                          type="button"
+                          className="report-delete"
+                          onClick={() => deleteReport(r.id)}
+                          title="Delete your report"
+                          aria-label="Delete your report"
+                        >
+                          🗑
+                        </button>
+                      )}
+                    </div>
+                    {r.text && <p className="report-text">{r.text}</p>}
+                  </div>
+                ));
+              })()}
+            </div>
           </div>
         </div>
       )}
