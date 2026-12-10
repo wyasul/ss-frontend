@@ -728,7 +728,7 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
         </div>
         <textarea
           className="route-comment-input"
-          placeholder={`How were conditions on ${route}? Share a quick note…`}
+          placeholder={`How were conditions on ${route}?`}
           value={inlineComment[route] || ''}
           onChange={(e) => setInlineComment((p) => ({ ...p, [route]: e.target.value }))}
           maxLength={1000}

@@ -110,6 +110,15 @@ body, html {
     overflow-x: hidden; /* never pan sideways — content wider than the viewport is clipped, not scrolled */
     box-sizing: border-box;
   }
+
+  /* Desktop: the sidebar is position:fixed at left:0, width:20%. Offset the main
+     content column past it so wide rows (e.g. the CTA buttons) don't slide
+     underneath the navbar. Mobile navbar is in-flow, so no offset there. */
+  @media (min-width: 769px) {
+    .app-container {
+      padding-left: calc(20% + 20px);
+    }
+  }
   /* Select container styles */
   .select-container {
     display: flex;
