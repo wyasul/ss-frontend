@@ -111,14 +111,6 @@ body, html {
     box-sizing: border-box;
   }
 
-  /* Desktop: the sidebar is position:fixed at left:0, width:20%. Offset the main
-     content column past it so wide rows (e.g. the CTA buttons) don't slide
-     underneath the navbar. Mobile navbar is in-flow, so no offset there. */
-  @media (min-width: 769px) {
-    .app-container {
-      padding-left: calc(20% + 20px);
-    }
-  }
   /* Select container styles */
   .select-container {
     display: flex;
@@ -1821,6 +1813,16 @@ body, html {
     gap: 12px;
     flex-wrap: wrap;
     justify-content: center;
+  }
+
+  /* Desktop: cap the row width so the buttons wrap onto two rows and the row,
+     centered at the viewport middle, clears the fixed 20%-wide sidebar. */
+  @media (min-width: 769px) {
+    .cta-row {
+      max-width: 56vw;
+      margin-left: auto;
+      margin-right: auto;
+    }
   }
 
   .all-routes-list {
