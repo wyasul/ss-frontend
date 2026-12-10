@@ -425,6 +425,10 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
   const [reportSeen, setReportSeen] = useState(() => {
     try { return JSON.parse(localStorage.getItem('ss_reports_seen') || '{}'); } catch (e) { return {}; }
   });
+  // Inline "add a comment" box shown under each route on the main page.
+  const [inlineComment, setInlineComment] = useState({}); // { [route]: text }
+  const [inlinePostingRoute, setInlinePostingRoute] = useState(null);
+  const [inlineError, setInlineError] = useState({}); // { [route]: message }
 
   const reportsOpen = showAllRoutes || showReportsFeed || !!reportThreadRoute;
 
@@ -560,6 +564,32 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
     }
   };
 
+  // Post a quick comment from the inline box under a route on the main page.
+  const postInlineComment = async (route) => {
+    const user = auth.currentUser;
+    const text = (inlineComment[route] || '').trim();
+    if (!user) { setInlineError((p) => ({ ...p, [route]: 'Sign in to add a comment.' })); return; }
+    if (!text) { setInlineError((p) => ({ ...p, [route]: 'Write something first.' })); return; }
+    setInlinePostingRoute(route);
+    setInlineError((p) => ({ ...p, [route]: null }));
+    try {
+      const token = await user.getIdToken();
+      const res = await axios.post(
+        `${API_BASE_URL}/api/reports`,
+        { place, activity, route, text, tags: [], date: new Date().toLocaleDateString('en-CA') },
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+      setAllReports((prev) => [res.data.report, ...prev]);
+      bumpReportMeta(route, res.data.report.createdAt, true);
+      setInlineComment((p) => ({ ...p, [route]: '' }));
+      trackEvent('trip_report_posted', { place, route, source: 'inline' });
+    } catch (e) {
+      setInlineError((p) => ({ ...p, [route]: e?.response?.data?.error || 'Could not post — try again.' }));
+    } finally {
+      setInlinePostingRoute(null);
+    }
+  };
+
   const submitReply = async (parent) => {
     const user = auth.currentUser;
     if (!user || !replyText.trim()) return;
@@ -678,6 +708,43 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
             </button>
           )
         )}
+      </div>
+    );
+  };
+
+  // Compact "add a comment" box shown at the bottom of each route on the main page.
+  const renderInlineCommentBox = (route) => {
+    const count = reportMeta[route]?.count || 0;
+    const posting = inlinePostingRoute === route;
+    return (
+      <div className="route-comment-box">
+        <div className="route-comment-head">
+          <span className="route-comment-title">💬 Add a comment</span>
+          {count > 0 && (
+            <button type="button" className="route-comment-viewall" onClick={() => openReports(route)}>
+              {count} {count === 1 ? 'comment' : 'comments'} · view all
+            </button>
+          )}
+        </div>
+        <textarea
+          className="route-comment-input"
+          placeholder={`How were conditions on ${route}? Share a quick note…`}
+          value={inlineComment[route] || ''}
+          onChange={(e) => setInlineComment((p) => ({ ...p, [route]: e.target.value }))}
+          maxLength={1000}
+          rows={2}
+        />
+        <div className="route-comment-foot">
+          {inlineError[route] && <span className="report-error">{inlineError[route]}</span>}
+          <button
+            type="button"
+            className="report-post-btn route-comment-post"
+            onClick={() => postInlineComment(route)}
+            disabled={posting || !(inlineComment[route] || '').trim()}
+          >
+            {posting ? 'Posting…' : 'Post comment'}
+          </button>
+        </div>
       </div>
     );
   };
@@ -3144,6 +3211,7 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
                   </>
                 );
               })()}
+              {renderInlineCommentBox(selectedRoute)}
             </div>
           </div>
         </div>
@@ -3284,6 +3352,7 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
                         </div>
                       ))}
                     </div>
+                    {renderInlineCommentBox(route)}
                   </div>
                 ))}
           </div>

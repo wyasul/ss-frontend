@@ -107,6 +107,7 @@ body, html {
     text-align: center;
     padding: 20px;
     overflow-y: auto;
+    overflow-x: hidden; /* never pan sideways — content wider than the viewport is clipped, not scrolled */
     box-sizing: border-box;
   }
   /* Select container styles */
@@ -2119,7 +2120,19 @@ body, html {
       min-height: 100%;
       overflow: visible;
       overflow-x: hidden;
+      max-width: 100%;
       background-color: #1f1f1f;
+    }
+
+    /* Hard-lock horizontal scrolling on mobile: clip side overflow on the
+       actual scroll containers (overflow-x:hidden on body alone doesn't catch
+       everything), and never let a child force a width wider than the screen. */
+    #root, .app-container, .content-container, .select-container-wrapper {
+      overflow-x: clip;
+      max-width: 100%;
+    }
+    .radio-group {
+      min-width: 0 !important;
     }
     
     /* Strava logo */
@@ -2859,6 +2872,10 @@ body, html {
       position: fixed;
       top: 0;
       left: 0;
+      right: 0;              /* span the viewport instead of shrink-to-fit... */
+      width: 100%;
+      box-sizing: border-box;
+      white-space: normal;   /* ...so a long line wraps rather than forcing horizontal scroll */
       z-index: 1000;
       border-bottom: 2px solid #e94e0b;
   }
@@ -4268,6 +4285,66 @@ body, html {
   font-size: 0.8em;
   margin: 8px 0 0;
 }
+
+/* Inline "add a comment" box under each route on the main page */
+.route-comment-box {
+  text-align: left;
+  margin: 14px 0 4px;
+  padding: 12px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  border-radius: 12px;
+}
+.route-comment-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+.route-comment-title {
+  font-size: 0.9em;
+  font-weight: 700;
+  color: #e5e7eb;
+}
+.route-comment-viewall {
+  font-size: 0.8em;
+  color: #9ecbff;
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 0;
+  text-decoration: underline;
+  white-space: nowrap;
+}
+.route-comment-viewall:hover { color: #cfe6ff; }
+.route-comment-input {
+  width: 100%;
+  box-sizing: border-box;
+  resize: vertical;
+  min-height: 44px;
+  padding: 8px 10px;
+  font-family: inherit;
+  font-size: 0.9em;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.25);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 8px;
+}
+.route-comment-input::placeholder { color: #9ca3af; }
+.route-comment-input:focus {
+  outline: none;
+  border-color: rgba(241, 111, 11, 0.6);
+}
+.route-comment-foot {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 8px;
+}
+.route-comment-foot .report-error { margin: 0; margin-right: auto; }
+.route-comment-post { padding: 5px 14px; font-size: 0.82em; }
 .report-signin-note {
   color: #9ca3af;
   font-size: 0.86em;
