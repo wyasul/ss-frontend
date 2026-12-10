@@ -1269,6 +1269,7 @@ body, html {
   
   .navbar li {
     margin-bottom: 10px;
+    position: relative; /* backup anchor so the report bubble never escapes to the fixed navbar */
   }
   
   .navbar a {
@@ -4445,8 +4446,8 @@ body, html {
    get clipped by the sidebar's edge. */
 .route-report-badge {
   position: absolute;
-  top: -6px;
-  right: 4px;
+  top: 4px;
+  right: 6px;
   z-index: 3;
   display: inline-flex;
   align-items: center;
