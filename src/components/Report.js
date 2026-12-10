@@ -420,23 +420,67 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
   const [replyTo, setReplyTo] = useState(null); // top-level report id being replied to
   const [replyText, setReplyText] = useState('');
   const [replyPosting, setReplyPosting] = useState(false);
+  // Sidebar badges: per-route { count, latest } + what each route was last seen at.
+  const [reportMeta, setReportMeta] = useState({});
+  const [reportSeen, setReportSeen] = useState(() => {
+    try { return JSON.parse(localStorage.getItem('ss_reports_seen') || '{}'); } catch (e) { return {}; }
+  });
 
-  const reportsOpen = showAllRoutes || showReportsFeed;
+  const reportsOpen = showAllRoutes || showReportsFeed || !!reportThreadRoute;
 
-  // One fetch per place/activity gives every route's reports; we group client-side.
+  // Reset the open board whenever the place/activity changes.
   useEffect(() => {
     setAllReports([]);
     setReportsLoaded(false);
     setReportThreadRoute(null);
     setReplyTo(null);
+  }, [place, activity]);
+
+  // Full reports (grouped client-side) load only while a board/feed is open.
+  useEffect(() => {
     if (!reportsOpen) return;
     let cancelled = false;
+    setReportsLoaded(false);
     axios
       .get(`${API_BASE_URL}/api/reports/${encodeURIComponent(place)}/${encodeURIComponent(activity)}?limit=100`)
       .then((res) => { if (!cancelled) { setAllReports(res.data.reports || []); setReportsLoaded(true); } })
       .catch(() => { if (!cancelled) setReportsLoaded(true); });
     return () => { cancelled = true; };
   }, [place, activity, reportsOpen]);
+
+  // Lightweight per-route counts for the sidebar badges — always on.
+  useEffect(() => {
+    let cancelled = false;
+    setReportMeta({});
+    axios
+      .get(`${API_BASE_URL}/api/reports-counts/${encodeURIComponent(place)}/${encodeURIComponent(activity)}`)
+      .then((res) => { if (!cancelled) setReportMeta(res.data.counts || {}); })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [place, activity]);
+
+  const reportSeenKey = (route) => `${place}|${activity}|${route}`;
+  const markRouteSeen = (route, iso) => {
+    setReportSeen((prev) => {
+      const next = { ...prev, [reportSeenKey(route)]: iso || new Date().toISOString() };
+      try { localStorage.setItem('ss_reports_seen', JSON.stringify(next)); } catch (e) {}
+      return next;
+    });
+  };
+  const routeHasUnread = (route) => {
+    const m = reportMeta[route];
+    if (!m || !m.latest) return false;
+    const seen = reportSeen[reportSeenKey(route)];
+    return !seen || new Date(m.latest) > new Date(seen);
+  };
+  // Bump a route's badge meta after posting so it reflects immediately.
+  const bumpReportMeta = (route, createdAt, isTopLevel) => {
+    setReportMeta((prev) => {
+      const m = prev[route] || { count: 0, latest: null };
+      return { ...prev, [route]: { count: m.count + (isTopLevel ? 1 : 0), latest: createdAt } };
+    });
+    markRouteSeen(route, createdAt); // your own post isn't "new" to you
+  };
 
   // Counts shown on route rows = top-level reports only (threads, not replies).
   const reportCountByRoute = useMemo(() => {
@@ -479,6 +523,7 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
     setReportPostError(null);
     setReplyTo(null);
     setReportDate(new Date().toLocaleDateString('en-CA')); // YYYY-MM-DD, local day
+    markRouteSeen(route, reportMeta[route]?.latest); // opening the board clears its "new" badge
   };
 
   const toggleReportTag = (t) => {
@@ -504,6 +549,7 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
         { headers: { Authorization: `Bearer ${token}` } }
       );
       setAllReports((prev) => [res.data.report, ...prev]);
+      bumpReportMeta(route, res.data.report.createdAt, true);
       setReportText('');
       setReportTags([]);
       trackEvent('trip_report_posted', { place, route });
@@ -526,6 +572,7 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
         { headers: { Authorization: `Bearer ${token}` } }
       );
       setAllReports((prev) => [...prev, res.data.report]);
+      bumpReportMeta(parent.route, res.data.report.createdAt, false);
       setReplyText('');
       setReplyTo(null);
       trackEvent('trip_report_reply', { place, route: parent.route });
@@ -2923,6 +2970,17 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
                     )}
                     <span className="route-hit-count">{report[routeName].activityInfo.flatMap((info) => info.activityUrls).length}</span>
                   </a>
+                  {(reportMeta[routeName]?.count || 0) > 0 && (
+                    <button
+                      type="button"
+                      className={`route-report-badge${routeHasUnread(routeName) ? ' route-report-badge-new' : ''}`}
+                      onClick={() => openReports(routeName)}
+                      title={`${reportMeta[routeName].count} trip report${reportMeta[routeName].count === 1 ? '' : 's'}${routeHasUnread(routeName) ? ' · new activity' : ''}`}
+                      aria-label={`${reportMeta[routeName].count} trip reports for ${routeName}`}
+                    >
+                      💬 {reportMeta[routeName].count}
+                    </button>
+                  )}
                   {isMobile && (
                     <button
                       className="more-info-button"

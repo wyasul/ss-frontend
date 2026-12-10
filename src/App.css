@@ -4422,6 +4422,40 @@ body, html {
 .report-reply-cancel:hover { color: #e5e7eb; }
 .report-reply-send { padding: 5px 16px; font-size: 0.82em; }
 
+/* Sidebar route-bubble report badge */
+.route-report-badge {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 7px;
+  font-size: 0.7em;
+  font-weight: 700;
+  line-height: 1.6;
+  color: #9ecbff;
+  background: rgba(78, 161, 255, 0.14);
+  border: 1px solid rgba(78, 161, 255, 0.28);
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.route-report-badge:hover { background: rgba(78, 161, 255, 0.26); }
+/* Unread: orange, with a soft pulse so new chatter catches the eye */
+.route-report-badge-new {
+  color: #fff;
+  background: #f16f0b;
+  border-color: #f16f0b;
+  animation: reportBadgePulse 2s ease-in-out infinite;
+}
+.route-report-badge-new:hover { background: #ff8324; }
+@keyframes reportBadgePulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(241, 111, 11, 0.55); }
+  50% { box-shadow: 0 0 0 4px rgba(241, 111, 11, 0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .route-report-badge-new { animation: none; }
+}
+
 /* 90-day hit grid (GitHub-contribution style, orange) */
 .hit-grid-toggle {
   background: none;
