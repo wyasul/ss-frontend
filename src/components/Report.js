@@ -2978,7 +2978,7 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
                       title={`${reportMeta[routeName].count} trip report${reportMeta[routeName].count === 1 ? '' : 's'}${routeHasUnread(routeName) ? ' · new activity' : ''}`}
                       aria-label={`${reportMeta[routeName].count} trip reports for ${routeName}`}
                     >
-                      💬 {reportMeta[routeName].count}
+                      {reportMeta[routeName].count}
                     </button>
                   )}
                   {isMobile && (
