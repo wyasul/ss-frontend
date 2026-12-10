@@ -1829,9 +1829,10 @@ body, html {
 
   .all-routes-name {
     display: flex;
+    flex-wrap: wrap;
     justify-content: space-between;
-    align-items: baseline;
-    gap: 16px;
+    align-items: center;
+    gap: 6px 12px;
     margin-bottom: 6px;
   }
 
@@ -4080,8 +4081,23 @@ body, html {
 }
 
 .all-routes-name .last-skied-route {
-  flex: 1;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
   text-align: left;
+}
+
+/* On narrow screens the route name shrinks/wraps (min-width:0 above) so the
+   "when" label and pills stay on-screen inside the modal instead of running
+   off the right edge. Tighten spacing + pills so more fits per line. */
+@media (max-width: 576px) {
+  .all-routes-name {
+    gap: 4px 8px;
+  }
+  .all-routes-photos-btn,
+  .all-routes-reports-btn {
+    padding: 3px 8px;
+  }
 }
 
 /* --- Mobile scroll + overflow fixes --- */
