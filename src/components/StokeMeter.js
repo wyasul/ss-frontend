@@ -9,6 +9,7 @@ const PLACE_COLORS = {
   "Salt Lake City, UT": "#ff6a3d",
   "Jackson, WY": "#4ea1ff",
   "Rogers Pass, BC": "#b580ff",
+  "Hokkaido, Japan": "#ff4d8d",
 };
 
 // Mirror of the server's stokeWord() so the legend word matches the value we

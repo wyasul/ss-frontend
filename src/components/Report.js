@@ -2170,6 +2170,7 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
                     <option>Salt Lake City, UT</option>
                     <option>Jackson, WY</option>
                     <option>Rogers Pass, BC</option>
+                    <option>Hokkaido, Japan</option>
                   </select>
                   <select
                     className="route-filter-input"

@@ -20,7 +20,7 @@ const API_BASE_URL =
   process.env.REACT_APP_API_BASE_URL || 'https://stravastalker-05fece4b00b5.herokuapp.com';
 
 // Deep links: ?place=..&activity=..&date=YYYY-MM-DD (validated; bad values ignored)
-const VALID_PLACES = ['Jackson, WY', 'Salt Lake City, UT', 'Rogers Pass, BC'];
+const VALID_PLACES = ['Jackson, WY', 'Salt Lake City, UT', 'Rogers Pass, BC', 'Hokkaido, Japan'];
 const VALID_ACTIVITIES = ['trail run', 'backcountry ski'];
 const urlParams = new URLSearchParams(window.location.search);
 const urlPlace = VALID_PLACES.includes(urlParams.get('place')) ? urlParams.get('place') : null;
@@ -503,6 +503,18 @@ const App = () => {
                 disabled={loading || activity === "trail run"}
               />
               <label htmlFor="rogers-pass">Rogers Pass, BC</label>
+            </div>
+            <div className={`radio-option${activity === "trail run" ? " radio-option-disabled" : ""}`}>
+              <input
+                type="radio"
+                id="hokkaido"
+                name="place"
+                value="Hokkaido, Japan"
+                checked={place === "Hokkaido, Japan"}
+                onChange={handlePlaceChange}
+                disabled={loading || activity === "trail run"}
+              />
+              <label htmlFor="hokkaido">Hokkaido, Japan</label>
             </div>
           </div>
         </div>
