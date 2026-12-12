@@ -35,7 +35,7 @@ const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0
 // not brightness — so quiet days read faint & reddish, busy days bold & golden.
 const skierColor = (n, max) => {
   if (n <= 0) return 'rgba(255,255,255,0.06)';
-  const t = max > 0 ? Math.pow(n / max, 0.7) : 0;
+  const t = max > 0 ? Math.pow(Math.min(1, n / max), 0.7) : 0;
   const r = Math.round(201 + 54 * t); // 201 → 255
   const g = Math.round(66 + 106 * t); // 66 → 172
   const b = Math.round(18 + 12 * t);  // 18 → 30
@@ -48,7 +48,13 @@ const CalendarPicker = ({ byDay, selected, onSelect, weeks = 14 }) => {
   const ROWS = 7;
   const total = weeks * ROWS;
   const today = new Date();
-  const maxSkiers = Math.max(1, ...Object.values(byDay).map((d) => d.skiers || 0));
+  // Scale the color ramp to a typical busy day (90th percentile of active days),
+  // not the absolute max — otherwise one freak day (e.g. a 299-skier powder
+  // Saturday) washes out the ramp and every normal day looks dim. Outliers above
+  // this cap just clamp to the brightest color (see Math.min in skierColor).
+  const active = Object.values(byDay).map((d) => d.skiers || 0).filter((n) => n > 0).sort((a, b) => a - b);
+  const p90 = active.length ? active[Math.min(active.length - 1, Math.floor(active.length * 0.9))] : 0;
+  const maxSkiers = Math.max(1, p90);
 
   const days = [];
   for (let i = total - 1; i >= 0; i--) {
