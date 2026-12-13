@@ -4938,7 +4938,17 @@ body, html {
   cursor: zoom-in;
   border-radius: 10px;
 }
-video.photo-lightbox-img { background: #000; width: auto; height: auto; }
+/* Lightbox video: preload="none" means the <video> has no intrinsic size until
+   the HLS manifest parses, so width/height:auto renders it tiny (poster default)
+   then snaps big once metadata loads. Fill the tile immediately and letterbox
+   with object-fit so it opens at full size with no resize flash. */
+.photo-lightbox-overlay .video-tile { width: 100%; height: 100%; }
+video.photo-lightbox-img {
+  background: #000;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
 
 .video-tile {
   display: block;
