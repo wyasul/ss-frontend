@@ -5140,3 +5140,45 @@ video.photo-lightbox-img {
 .site-disclaimer strong {
   color: rgba(255, 255, 255, 0.8);
 }
+
+/* --- Perf: skip rendering off-screen route sections on heavy days --------
+   On 40+ route days the browser can skip layout/paint for off-screen route
+   sections, cutting memory enough that mobile Safari stops reload-crashing
+   (which showed up as being bounced to the login screen). All DOM stays
+   mounted, so in-page anchors, scrollIntoView and find-in-page are unchanged;
+   the `auto` keyword lets the browser remember each section's real height so
+   there is no scroll jump after first render. The big-map section is excluded
+   because Mapbox needs a laid-out container. Browsers without support (older
+   Safari) ignore these two lines entirely — identical behavior to before. */
+.route-section:not(.big-map-section) {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 600px;
+}
+
+/* ErrorBoundary fallback (see components/ErrorBoundary.js) */
+.report-crash-screen {
+  max-width: 560px;
+  margin: 60px auto;
+  padding: 28px;
+  text-align: center;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.4);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 16px;
+}
+.report-crash-screen h2 { margin: 0 0 10px; }
+.report-crash-screen p {
+  color: rgba(255, 255, 255, 0.75);
+  margin: 0 0 18px;
+  line-height: 1.5;
+}
+.report-crash-screen button {
+  background: #f16f0b;
+  color: #fff;
+  border: none;
+  border-radius: 8px;
+  padding: 10px 22px;
+  font-size: 15px;
+  cursor: pointer;
+}
+.report-crash-screen button:hover { background: #d9620a; }

@@ -3,6 +3,7 @@ import { auth } from "./firebase";
 import { onAuthStateChanged, sendEmailVerification, signOut } from "firebase/auth";
 import Login from "./components/Login";
 import Report from "./components/Report";
+import ErrorBoundary from "./components/ErrorBoundary";
 import StokeMeter from "./components/StokeMeter";
 import "./App.css";
 import moment from "moment-timezone";
@@ -612,6 +613,7 @@ const App = () => {
         )}
         <StokeMeter activity={activity} place={place} />
       </div>
+      <ErrorBoundary resetKey={`${place}|${activity}|${date}`} context="report">
       <Report
         activity={activity}
         place={place}
@@ -635,6 +637,7 @@ const App = () => {
         setShowBiggestSketchball={setShowBiggestSketchball}
         avyDanger={avy?.dangerLevel ?? null}
       />
+      </ErrorBoundary>
       <footer className="site-disclaimer">
         Historical recreational activity, for informational purposes only. Recent
         activity does <strong>not</strong> establish current conditions, accessibility,
