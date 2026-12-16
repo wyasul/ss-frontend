@@ -93,6 +93,7 @@ const App = () => {
   const [place, setPlace] = useState(urlPlace || "Salt Lake City, UT");
   const [date, setDate] = useState(urlDate || "");
   const [avy, setAvy] = useState(null);
+  const [generalConditions, setGeneralConditions] = useState(null);
   const [loading, setLoading] = useState(false);
   const [isMobile, setIsMobile] = useState(false);
   const [user, setUser] = useState(null);
@@ -184,6 +185,24 @@ const App = () => {
       cancelled = true;
     };
   }, [place]);
+
+  // One-line "general conditions" blurb consolidating the day's route reports.
+  // Server generates it from the stored report (LLM, cached) — null when the
+  // day has no usable conditions, in which case we render nothing.
+  useEffect(() => {
+    let cancelled = false;
+    setGeneralConditions(null);
+    const dateParam = date ? `?date=${encodeURIComponent(date)}` : '';
+    fetch(`${API_BASE_URL}/api/general-conditions/${encodeURIComponent(place)}/${encodeURIComponent(activity)}${dateParam}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!cancelled && data && data.summary) setGeneralConditions(data.summary);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [place, activity, date]);
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (authUser) => {
@@ -610,6 +629,12 @@ const App = () => {
               <img className="avy-rose-img" src={avy.roseImage} alt="UAC danger rose" />
             )}
           </a>
+        )}
+        {generalConditions && (
+          <div className="general-conditions" role="note">
+            <span className="general-conditions-label">General conditions</span>
+            <p className="general-conditions-body">{generalConditions}</p>
+          </div>
         )}
         <StokeMeter activity={activity} place={place} />
       </div>
