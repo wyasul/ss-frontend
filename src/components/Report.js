@@ -477,6 +477,12 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
     const seen = reportSeen[reportSeenKey(route)];
     return !seen || new Date(m.latest) > new Date(seen);
   };
+  // Red count bubble only shows when the latest comment is from today (local day).
+  const isLatestToday = (route) => {
+    const m = reportMeta[route];
+    if (!m || !m.latest) return false;
+    return new Date(m.latest).toLocaleDateString('en-CA') === new Date().toLocaleDateString('en-CA');
+  };
   // Bump a route's badge meta after posting so it reflects immediately.
   const bumpReportMeta = (route, createdAt, isTopLevel) => {
     setReportMeta((prev) => {
@@ -486,28 +492,39 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
     markRouteSeen(route, createdAt); // your own post isn't "new" to you
   };
 
+  // Discussions age out of the UI after a week: keep a thread only if its root or
+  // any reply had activity within the last 7 days (data stays in the DB).
+  const recentReports = useMemo(() => {
+    const cutoff = Date.now() - 7 * 24 * 60 * 60 * 1000;
+    const freshRoots = new Set();
+    for (const r of allReports) {
+      if (new Date(r.createdAt).getTime() >= cutoff) freshRoots.add(r.parentId || r.id);
+    }
+    return allReports.filter((r) => freshRoots.has(r.parentId || r.id));
+  }, [allReports]);
+
   // Counts shown on route rows = top-level reports only (threads, not replies).
   const reportCountByRoute = useMemo(() => {
     const m = {};
-    for (const r of allReports) if (!r.parentId) m[r.route] = (m[r.route] || 0) + 1;
+    for (const r of recentReports) if (!r.parentId) m[r.route] = (m[r.route] || 0) + 1;
     return m;
-  }, [allReports]);
+  }, [recentReports]);
 
   // Replies grouped under their parent, oldest-first (chat order).
   const repliesByParent = useMemo(() => {
     const m = {};
-    for (const r of allReports) {
+    for (const r of recentReports) {
       if (r.parentId) (m[r.parentId] = m[r.parentId] || []).push(r);
     }
     for (const k of Object.keys(m)) {
       m[k].sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt));
     }
     return m;
-  }, [allReports]);
+  }, [recentReports]);
 
   // Top-level reports (newest-first from the server), optionally scoped to a route.
   const topLevelReports = (route) =>
-    allReports.filter((r) => !r.parentId && (!route || r.route === route));
+    recentReports.filter((r) => !r.parentId && (!route || r.route === route));
 
   const avatarInitials = (name) =>
     (name || '?').trim().split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase() || '?';
@@ -3038,7 +3055,7 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
                     )}
                     <span className="route-hit-count">{report[routeName].activityInfo.flatMap((info) => info.activityUrls).length}</span>
                   </a>
-                  {(reportMeta[routeName]?.count || 0) > 0 && (
+                  {(reportMeta[routeName]?.count || 0) > 0 && isLatestToday(routeName) && (
                     <button
                       type="button"
                       className={`route-report-badge${routeHasUnread(routeName) ? ' route-report-badge-new' : ''}`}
