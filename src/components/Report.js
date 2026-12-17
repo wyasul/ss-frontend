@@ -1,9 +1,14 @@
 import React, { useEffect, useLayoutEffect, useState, useRef, useMemo } from 'react';
 import axios from 'axios';
 import { FiMaximize2 } from 'react-icons/fi';
+import { FaStrava, FaInstagram } from 'react-icons/fa';
 import Map from './Map';
 import mapboxgl from 'mapbox-gl';
 import Hls from 'hls.js';
+
+// Creator profile links shown in the "Who created this site?" modal.
+const SULLY_STRAVA_URL = 'https://www.strava.com/athletes/41656166';
+const SULLY_INSTAGRAM_URL = 'https://www.instagram.com/saltysull/';
 
 // Strava motion clips are short HLS (.m3u8) streams. Safari plays HLS natively;
 // other browsers need hls.js. Autoplay muted + loop so they feel like live photos.
@@ -251,6 +256,7 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
   const [showRateLimitInfo, setShowRateLimitInfo] = useState(false);
   const [showHowItWorks, setShowHowItWorks] = useState(false);
   const [showHowToHelp, setShowHowToHelp] = useState(false);
+  const [showWhoCreated, setShowWhoCreated] = useState(false);
   const [showFeatureRequest, setShowFeatureRequest] = useState(false);
   const [featureRequestText, setFeatureRequestText] = useState('');
   const [featureRequestSending, setFeatureRequestSending] = useState(false);
@@ -819,6 +825,7 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
     open_how_to_help: 'Opened "How can I help"',
     open_rate_limit_info: 'Opened rate-limit info',
     open_feature_request: 'Opened feature request',
+    open_who_created: 'Opened "Who created this site"',
     submit_feature_request: 'Submitted feature request',
     route_sound: 'Route sound played',
     route_fart: 'Route sound played (legacy)',
@@ -2177,6 +2184,31 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
                     </tbody>
                   </table>
                 )}
+                {adminStats.whoCreatedClicks && (
+                  <>
+                    <h4>
+                      "Who created this site?" clicks — {adminStats.whoCreatedClicks.total} total
+                      {adminStats.whoCreatedClicks.uniqueEmails > 0 &&
+                        `, ${adminStats.whoCreatedClicks.uniqueEmails} signed-in`}
+                    </h4>
+                    {adminStats.whoCreatedClicks.recent.length === 0 ? (
+                      <p className="rate-limit-modal-text">No clicks recorded yet.</p>
+                    ) : (
+                      <table className="admin-table">
+                        <thead><tr><th>When</th><th>Who</th><th>Place</th></tr></thead>
+                        <tbody>
+                          {adminStats.whoCreatedClicks.recent.map((c, i) => (
+                            <tr key={`${c.ts}|${i}`}>
+                              <td>{new Date(c.ts).toLocaleString()}</td>
+                              <td>{c.email || '(anonymous)'}</td>
+                              <td>{c.place || '—'}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    )}
+                  </>
+                )}
                 <h4>Add segment to a route</h4>
                 <div className="admin-seg-form">
                   <select
@@ -2427,6 +2459,84 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
           </div>
         </div>
       )}
+      {showWhoCreated && (
+        <div
+          className="rate-limit-modal-overlay"
+          onClick={() => setShowWhoCreated(false)}
+          role="dialog"
+          aria-label="Who created this site"
+        >
+          <div className="rate-limit-modal-content who-created-modal" onClick={(e) => e.stopPropagation()}>
+            <button
+              type="button"
+              className="rate-limit-modal-close"
+              onClick={() => setShowWhoCreated(false)}
+              aria-label="Close"
+            >
+              ×
+            </button>
+            <h3 className="rate-limit-modal-title">Who created this site?</h3>
+            <div className="who-created-header">
+              <img
+                className="who-created-photo"
+                src="/sully-2.jpg"
+                alt="Wyatt (Sully) Sullivan"
+                onError={(e) => { e.currentTarget.style.display = 'none'; }}
+              />
+              <div className="who-created-socials">
+                <a
+                  className="who-created-social who-created-social-strava"
+                  href={SULLY_STRAVA_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="Strava profile"
+                >
+                  <FaStrava /> Strava
+                </a>
+                <a
+                  className="who-created-social who-created-social-instagram"
+                  href={SULLY_INSTAGRAM_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="Instagram profile"
+                >
+                  <FaInstagram /> Instagram
+                </a>
+              </div>
+            </div>
+            <p className="rate-limit-modal-text">
+              My name is Wyatt Sullivan, most people call me Sully. I grew up in Jackson, WY, work
+              remotely as a software engineer for a weather data company, and follow storms. I've got a
+              bit of an anti-gatekeeping mentality: I figured that the more information people have, the
+              better decisions they can make, and the safer the backcountry can be.
+            </p>
+            <p className="rate-limit-modal-text">
+              For planning quick pre-work or post-work jaunts, I found myself looking at the "today"
+              leaderboard on Strava to see what has been skied, to figure out if the juice was worth
+              the squeeze. This was a pretty good strategy, even for bigger objectives like the Grand
+              Teton (e.g., how does the ice look in the Chevy Couloir?). You can always ask your
+              buddies for beta, but I figured, why not also share this info to people who don't have a
+              lot of bro-brah friends?
+            </p>
+            <p className="rate-limit-modal-text">
+              We're all lucky to enjoy these places, so it seems reasonable to share that privilege. So
+              I took my habit of personally scraping the today leaderboards on Strava, and made a
+              website that scrapes the data publicly for select routes (not all of them… don't worry
+              gatekeepers, I'm protecting some spots just for you).
+            </p>
+            <img
+              className="who-created-photo-wide"
+              src="/sully-1.jpg"
+              alt="Sully climbing in the Tetons"
+              onError={(e) => { e.currentTarget.style.display = 'none'; }}
+            />
+            <p className="rate-limit-modal-text">
+              One day I hope to add some scraping to Hokkaido, Japan, and select spots in Chile, some
+              of my favorite places to ski. Thanks for supporting, and happy conditions sniping!
+            </p>
+          </div>
+        </div>
+      )}
       {showRateLimitInfo && (
         <div
           className="rate-limit-modal-overlay"
@@ -2446,6 +2556,9 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
             <h3 className="rate-limit-modal-title">About missing activities</h3>
             <p className="rate-limit-modal-text">
               Strava applies rate limits to web scraping and API access. If you can’t find your activity or an activity you expected on a given day, it may be because of these limits. We only fetch a limited amount of data per request, so some activities might not appear even though they exist on Strava.
+            </p>
+            <p className="rate-limit-modal-text">
+              Also note: routes are refreshed once a day, around 8pm. Activities logged after that won’t show up until the next day’s update.
             </p>
           </div>
         </div>
@@ -2591,6 +2704,23 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
         }}
       >
         Feature request?
+      </button>
+      <button
+        type="button"
+        className="rate-limit-help-button"
+        onClick={() => {
+          trackEvent('open_who_created');
+          // Also log server-side so the admin console can see who clicked.
+          axios.post(`${API_BASE_URL}/api/event`, {
+            name: 'open_who_created',
+            email: submitterEmail || null,
+            place,
+            activity,
+          }).catch(() => {});
+          setShowWhoCreated(true);
+        }}
+      >
+        Who created this site?
       </button>
     </div>
   );
