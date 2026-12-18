@@ -2565,7 +2565,7 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
               </div>
             </div>
             <p className="rate-limit-modal-text">
-              My name is Wyatt Sullivan, most people call me Sully. I grew up in Jackson, WY, work
+              Most people call me Sully. I grew up in Jackson, WY, work
               remotely as a software engineer for a weather data company, and follow storms. I've got a
               bit of an anti-gatekeeping mentality: I figured that the more information people have, the
               better decisions they can make, and the safer the backcountry can be.
@@ -3449,7 +3449,9 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
                   className="description-toggle"
                   onClick={() => toggleActivityDescriptions(selectedRoute)}
                 >
-                  {showActivityDescriptions[selectedRoute] ? '▼ Hide descriptions' : '▶ Show descriptions'}
+                  {showActivityDescriptions[selectedRoute]
+                    ? '▼ Hide activities'
+                    : `▶ Show activities (${report[selectedRoute].activityInfo.reduce((s, a) => s + (a.activityUrls?.length || 0), 0)})`}
                 </button>
               </div>
               {(() => {
@@ -3480,9 +3482,9 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
                         }
                       />
                     )}
-                    {sketchRoute.activityInfo.map((activityInfo, i) => (
+                    {showActivityDescriptions[selectedRoute] && sketchRoute.activityInfo.map((activityInfo, i) => (
                       <div key={i} className="activity-info">
-                        <h4>{activityInfo.activityUrls.length} activity link{activityInfo.activityUrls.length === 1 ? '' : 's'}:</h4>
+                        <h4 className="activity-info-label">{activityInfo.activityUrls.length} {activityInfo.activityUrls.length === 1 ? 'activity' : 'activities'}</h4>
                         <ul>
                           {activityInfo.activityUrls.map((url, j) => {
                             const gi = urlToMapIndex[url.url];
@@ -3502,12 +3504,13 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
                                 onMouseLeave={() => dispatchMap('mouseleave')}
                                 onClick={() => handleLinkClick(url.url)}
                               >
-                                <a href="#" onClick={(e) => e.preventDefault()}>
-                                  <span>"{url.activityName}"</span>
+                                <a href="#" onClick={(e) => e.preventDefault()} className="activity-row">
+                                  <span className="activity-row-title">{url.activityName || 'Untitled activity'}</span>
+                                  {url.athlete && <span className="activity-row-athlete">{url.athlete}</span>}
                                 </a>
-                                {showActivityDescriptions[selectedRoute] && (
+                                {getActivityDescription(url) && (
                                   <div className="activity-strava-description">
-                                    {getActivityDescription(url) ?? <em>No description</em>}
+                                    {getActivityDescription(url)}
                                   </div>
                                 )}
                               </li>
@@ -3620,11 +3623,14 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
                           className="description-toggle"
                           onClick={() => toggleActivityDescriptions(route)}
                         >
-                          {showActivityDescriptions[route] ? '▼ Hide descriptions' : '▶ Show descriptions'}
+                          {showActivityDescriptions[route]
+                            ? '▼ Hide activities'
+                            : `▶ Show activities (${report[route].activityInfo.reduce((s, a) => s + (a.activityUrls?.length || 0), 0)})`}
                         </button>
                       </div>
-                      {report[route].activityInfo.map((activityInfo, i) => (
+                      {showActivityDescriptions[route] && report[route].activityInfo.map((activityInfo, i) => (
                         <div key={i} className="activity-info">
+                          <h4 className="activity-info-label">{activityInfo.activityUrls.length} {activityInfo.activityUrls.length === 1 ? 'activity' : 'activities'}</h4>
                           <ul>
                             {activityInfo.activityUrls.map((url, j) => (
                               <li
@@ -3646,12 +3652,13 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
                                 }}
                                 onClick={() => handleLinkClick(url.url)}
                               >
-                                <a href="#" onClick={(e) => e.preventDefault()}>
-                                  <span>"{url.activityName}"</span>
+                                <a href="#" onClick={(e) => e.preventDefault()} className="activity-row">
+                                  <span className="activity-row-title">{url.activityName || 'Untitled activity'}</span>
+                                  {url.athlete && <span className="activity-row-athlete">{url.athlete}</span>}
                                 </a>
-                                {showActivityDescriptions[route] && (
+                                {getActivityDescription(url) && (
                                   <div className="activity-strava-description">
-                                    {getActivityDescription(url) ?? <em>No description</em>}
+                                    {getActivityDescription(url)}
                                   </div>
                                 )}
                               </li>
