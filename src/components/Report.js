@@ -262,6 +262,11 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
   const [featureRequestSending, setFeatureRequestSending] = useState(false);
   const [featureRequestSent, setFeatureRequestSent] = useState(false);
   const [featureRequestError, setFeatureRequestError] = useState(null);
+  const [showOptOut, setShowOptOut] = useState(false);
+  const [optOutName, setOptOutName] = useState('');
+  const [optOutSending, setOptOutSending] = useState(false);
+  const [optOutSent, setOptOutSent] = useState(false);
+  const [optOutError, setOptOutError] = useState(null);
   const [expandedPhotoSrc, setExpandedPhotoSrc] = useState(null);
   const [hideBigMap, setHideBigMap] = useState(false);
   const [lastSkiedRoutes, setLastSkiedRoutes] = useState(null); // null = not fetched for this place/activity
@@ -826,6 +831,8 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
     open_rate_limit_info: 'Opened rate-limit info',
     open_feature_request: 'Opened feature request',
     open_who_created: 'Opened "Who created this site"',
+    open_opt_out: 'Opened opt-out',
+    submit_opt_out: 'Submitted opt-out request',
     submit_feature_request: 'Submitted feature request',
     route_sound: 'Route sound played',
     route_fart: 'Route sound played (legacy)',
@@ -1741,6 +1748,59 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
     }
   };
 
+  const openOptOutModal = () => {
+    setOptOutName('');
+    setOptOutError(null);
+    setOptOutSent(false);
+    setShowOptOut(true);
+  };
+
+  const sendOptOut = async () => {
+    const name = optOutName.trim();
+    if (!name) return;
+    setOptOutSending(true);
+    setOptOutError(null);
+    try {
+      const endpoint = `https://formsubmit.co/ajax/${encodeURIComponent(FEATURE_REQUEST_TO)}`;
+      const message = [
+        `Please remove this athlete from StravaStalker: ${name}`,
+        '',
+        '---',
+        `Place: ${place}`,
+        `Activity: ${activity}`,
+        submitterEmail ? `Account: ${submitterEmail}` : 'Account: (no email on file)',
+      ].join('\n');
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({
+          _subject: 'StravaStalker — opt-out request',
+          _captcha: 'false',
+          ...(submitterEmail ? { _replyto: submitterEmail } : {}),
+          message,
+        }),
+      });
+      let data = {};
+      try { data = await res.json(); } catch { data = {}; }
+      if (!res.ok) {
+        throw new Error(typeof data.message === 'string' ? data.message : `Could not send (${res.status})`);
+      }
+      if (data.error) {
+        throw new Error(typeof data.error === 'string' ? data.error : 'Form submit rejected the request');
+      }
+      trackEvent('submit_opt_out');
+      setOptOutSent(true);
+      setOptOutName('');
+    } catch (err) {
+      setOptOutError(
+        err?.message ||
+          'Could not send from the browser. Use the link below to email your request, or try again later.'
+      );
+    } finally {
+      setOptOutSending(false);
+    }
+  };
+
   // Rendered on every state (loading, error, empty, loaded) so help is always reachable.
   const helpModals = (
     <>
@@ -2537,6 +2597,96 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
           </div>
         </div>
       )}
+      {showOptOut && (
+        <div
+          className="rate-limit-modal-overlay"
+          onClick={() => !optOutSending && setShowOptOut(false)}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Opt out"
+        >
+          <div className="rate-limit-modal-content feature-request-modal-content" onClick={(e) => e.stopPropagation()}>
+            <button
+              type="button"
+              className="rate-limit-modal-close"
+              disabled={optOutSending}
+              onClick={() => setShowOptOut(false)}
+              aria-label="Close"
+            >
+              ×
+            </button>
+            <h3 className="rate-limit-modal-title">Want your profile hidden?</h3>
+            {optOutSent ? (
+              <p className="rate-limit-modal-text">
+                Thanks — your request was sent. I'll remove you as soon as I see it. Reach out to{' '}
+                <a href={`mailto:${FEATURE_REQUEST_TO}`}>{FEATURE_REQUEST_TO}</a> if you need anything else.
+              </p>
+            ) : (
+              <>
+                <p className="rate-limit-modal-text">
+                  StravaStalker only ever reads <strong>public</strong> Strava activity — the same data
+                  anyone logged into Strava can see on the segment leaderboards. If you'd rather not
+                  appear, you have a few options:
+                </p>
+                <ul className="rate-limit-modal-text" style={{ textAlign: 'left', paddingLeft: 22, lineHeight: 1.55 }}>
+                  <li>
+                    <strong>On Strava (stops all sites, not just this one):</strong> set your activities to
+                    "Followers" or "Only You," or turn on "Hide from leaderboards" in your privacy
+                    settings. You then won't show up in any public leaderboard.
+                  </li>
+                  <li>
+                    <strong>Just here:</strong> enter your Strava name below and I'll exclude you from this
+                    site. No Strava changes needed.
+                  </li>
+                </ul>
+                <p className="rate-limit-modal-text feature-request-intro">
+                  Your Strava display name (exactly as it appears on Strava):
+                </p>
+                <textarea
+                  className="feature-request-textarea"
+                  value={optOutName}
+                  onChange={(e) => setOptOutName(e.target.value)}
+                  placeholder="e.g. Jane Backcountry"
+                  rows={2}
+                  disabled={optOutSending}
+                  maxLength={200}
+                />
+                {optOutError && (
+                  <p className="feature-request-error" role="alert">
+                    {optOutError}{' '}
+                    <a
+                      className="feature-request-mailto"
+                      href={`mailto:${FEATURE_REQUEST_TO}?subject=${encodeURIComponent('StravaStalker — opt-out request')}&body=${encodeURIComponent(
+                        `Please remove this athlete from StravaStalker: ${optOutName.trim()}`
+                      )}`}
+                    >
+                      Open in email app
+                    </a>
+                  </p>
+                )}
+                <div className="feature-request-actions">
+                  <button
+                    type="button"
+                    className="feature-request-cancel"
+                    disabled={optOutSending}
+                    onClick={() => setShowOptOut(false)}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    className="feature-request-send"
+                    disabled={optOutSending || !optOutName.trim()}
+                    onClick={sendOptOut}
+                  >
+                    {optOutSending ? 'Sending…' : 'Request removal'}
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      )}
       {showRateLimitInfo && (
         <div
           className="rate-limit-modal-overlay"
@@ -2704,6 +2854,16 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
         }}
       >
         Feature request?
+      </button>
+      <button
+        type="button"
+        className="rate-limit-help-button"
+        onClick={() => {
+          trackEvent('open_opt_out');
+          openOptOutModal();
+        }}
+      >
+        Want your profile hidden?
       </button>
       <button
         type="button"
