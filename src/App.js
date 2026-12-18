@@ -636,7 +636,7 @@ const App = () => {
             <p className="general-conditions-body">{generalConditions}</p>
           </div>
         )}
-        <StokeMeter activity={activity} place={place} />
+        <StokeMeter activity={activity} place={place} days={14} />
       </div>
       <ErrorBoundary resetKey={`${place}|${activity}|${date}`} context="report">
       <Report
