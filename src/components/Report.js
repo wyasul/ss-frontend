@@ -2574,9 +2574,7 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
               For planning quick pre-work or post-work jaunts, I found myself looking at the "today"
               leaderboard on Strava to see what has been skied, to figure out if the juice was worth
               the squeeze. This was a pretty good strategy, even for bigger objectives like the Grand
-              Teton (e.g., how does the ice look in the Chevy Couloir?). You can always ask your
-              buddies for beta, but I figured, why not also share this info to people who don't have a
-              lot of bro-brah friends?
+              Teton (e.g., how does the ice look in the Chevy Couloir?).
             </p>
             <p className="rate-limit-modal-text">
               We're all lucky to enjoy these places, so it seems reasonable to share that privilege. So
