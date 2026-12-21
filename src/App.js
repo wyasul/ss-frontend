@@ -62,7 +62,7 @@ const CalendarPicker = ({ byDay, selected, onSelect, weeks = 14 }) => {
     const d = new Date(today);
     d.setDate(d.getDate() - i);
     const key = ymd(d);
-    days.push({ key, skiers: byDay[key]?.skiers || 0, label: d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) });
+    days.push({ key, skiers: byDay[key]?.skiers || 0, conditions: byDay[key]?.conditions || null, label: d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) });
   }
 
   const cols = [];
@@ -78,7 +78,7 @@ const CalendarPicker = ({ byDay, selected, onSelect, weeks = 14 }) => {
               type="button"
               className={`cal-cell${d.key === selected ? ' cal-cell-selected' : ''}${d.skiers > 0 ? ' cal-cell-active' : ''}`}
               style={{ background: skierColor(d.skiers, maxSkiers) }}
-              data-tip={`${d.label} — ${d.skiers} skier${d.skiers === 1 ? '' : 's'}`}
+              data-tip={`${d.label}, ${d.skiers} skier${d.skiers === 1 ? '' : 's'}${d.conditions ? `: ${d.conditions}` : ''}`}
               onClick={() => onSelect(d.key)}
             />
           ))}
