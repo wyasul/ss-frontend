@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { auth } from "./firebase";
-import { onAuthStateChanged, sendEmailVerification, signOut } from "firebase/auth";
+import { onAuthStateChanged, sendEmailVerification } from "firebase/auth";
 import Login from "./components/Login";
 import Report from "./components/Report";
 import ErrorBoundary from "./components/ErrorBoundary";
@@ -98,6 +98,8 @@ const App = () => {
   const [isMobile, setIsMobile] = useState(false);
   const [user, setUser] = useState(null);
   const [unverifiedUser, setUnverifiedUser] = useState(null);
+  const [verifyDismissed, setVerifyDismissed] = useState(false);
+  const [verifyResent, setVerifyResent] = useState(false);
   const [calendar, setCalendar] = useState({});
   const honoredUrlDate = React.useRef(Boolean(urlDate));
   const [showLastSkied, setShowLastSkied] = useState(false);
@@ -206,14 +208,13 @@ const App = () => {
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (authUser) => {
-      // Password accounts must verify their email; Google/OAuth are already verified.
-      // emailVerified is true for providers that vouch for the address.
-      if (authUser && !authUser.emailVerified) {
-        setUser(null);
-        setUnverifiedUser(authUser);
-      } else if (authUser) {
-        setUnverifiedUser(null);
+      // Soft gate: everyone who authenticates is let in. Password accounts that
+      // haven't verified their email still get access, but we flag them so the
+      // app can show a dismissible "please verify" reminder. (Google/OAuth
+      // accounts report emailVerified=true, so they never see it.)
+      if (authUser) {
         setUser(authUser);
+        setUnverifiedUser(authUser.emailVerified ? null : authUser);
         identifyUser(authUser.uid, authUser.email);
       } else {
         setUnverifiedUser(null);
@@ -277,39 +278,46 @@ const App = () => {
     setTimeout(() => setHelpModalVisible(false), 200); // match CSS transition
   };
 
-  if (unverifiedUser) {
-    return (
-      <div className="verify-email-screen">
-        <h1>Verify your email</h1>
-        <p>
-          We sent a verification link to <strong>{unverifiedUser.email}</strong>. Click it, then sign
-          in again. (Check your spam folder.)
-        </p>
-        <div className="verify-email-actions">
-          <button
-            type="button"
-            onClick={() => {
-              sendEmailVerification(unverifiedUser).catch(() => {});
-            }}
-          >
-            Resend link
-          </button>
-          <button type="button" onClick={() => signOut(auth)}>
-            Back to sign in
-          </button>
-        </div>
-      </div>
-    );
-  }
-
   if (!user) {
     return <Login />;
   }
+
+  const showVerifyBanner = unverifiedUser && !verifyDismissed;
 
   const isSelectedDateYesterday = date === moment().tz('America/Denver').subtract(1, 'days').format("YYYY-MM-DD");
 
   return (
     <div className="app-container">
+      {/* Soft email-verification reminder (dismissible, non-blocking) */}
+      {showVerifyBanner && (
+        <div className="verify-banner" role="status">
+          <span className="verify-banner-text">
+            Your email isn’t verified yet.{' '}
+            {verifyResent
+              ? 'Verification link sent — check your inbox (and spam).'
+              : <>Check <strong>{unverifiedUser.email}</strong> for a verification link.</>}
+          </span>
+          <span className="verify-banner-actions">
+            {!verifyResent && (
+              <button
+                type="button"
+                className="verify-banner-btn"
+                onClick={() => { sendEmailVerification(unverifiedUser).catch(() => {}); setVerifyResent(true); }}
+              >
+                Resend link
+              </button>
+            )}
+            <button
+              type="button"
+              className="verify-banner-dismiss"
+              aria-label="Dismiss"
+              onClick={() => setVerifyDismissed(true)}
+            >
+              ✕
+            </button>
+          </span>
+        </div>
+      )}
       {/* First-visit liability disclaimer — must be acknowledged */}
       {!disclaimerAck && (
         <div className="disclaimer-overlay" role="dialog" aria-modal="true" aria-label="Disclaimer">

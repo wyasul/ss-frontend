@@ -1,6 +1,6 @@
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import { auth, provider, db } from "../firebase";
-import { signInWithPopup, createUserWithEmailAndPassword, signInWithEmailAndPassword, sendEmailVerification, signOut } from "firebase/auth";
+import { signInWithPopup, createUserWithEmailAndPassword, signInWithEmailAndPassword, sendEmailVerification } from "firebase/auth";
 import { doc, setDoc, getDoc } from "firebase/firestore";
 import { FaGoogle } from "react-icons/fa"; // Import the Google icon
 import "./Login.css";
@@ -11,20 +11,6 @@ const Login = () => {
   const [isSignUp, setIsSignUp] = useState(false);
   const [error, setError] = useState("");
   const [info, setInfo] = useState("");
-
-  useEffect(() => {
-    const handleKeyDown = (event) => {
-      if (event.key === "Enter") {
-        handleEmailAuth();
-      }
-    };
-
-    window.addEventListener("keydown", handleKeyDown);
-
-    return () => {
-      window.removeEventListener("keydown", handleKeyDown);
-    };
-  }, [email, password, isSignUp]); // Dependencies to watch for changes
 
   const handleLogin = async () => {
     try {
@@ -72,23 +58,13 @@ const Login = () => {
           lastLogin: new Date()
         });
 
-        // Require a verified email before the account can be used
-        await sendEmailVerification(user);
-        await signOut(auth);
-        setIsSignUp(false);
-        setPassword("");
-        setInfo("Account created! Check your email for a verification link, then sign in.");
+        // Soft gate: send a verification link but let them straight in; the app
+        // shows a dismissible reminder until they verify.
+        await sendEmailVerification(user).catch(() => {});
         console.log("User signed up; verification email sent");
       } else {
         const result = await signInWithEmailAndPassword(auth, email, password);
         const user = result.user;
-
-        if (!user.emailVerified) {
-          await sendEmailVerification(user).catch(() => {});
-          await signOut(auth);
-          setError("Please verify your email first. We just sent you a new verification link.");
-          return;
-        }
 
         const userDocRef = doc(db, "users", user.uid);
         await setDoc(userDocRef, {

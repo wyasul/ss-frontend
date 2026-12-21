@@ -494,6 +494,13 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
     if (!m || !m.latest) return false;
     return new Date(m.latest).toLocaleDateString('en-CA') === new Date().toLocaleDateString('en-CA');
   };
+  // A route's discussion is "fresh" if its latest comment is within 7 days;
+  // stale threads are hidden from the UI (same rule as the reports modal).
+  const hasRecentDiscussion = (route) => {
+    const m = reportMeta[route];
+    if (!m || !m.latest) return false;
+    return Date.now() - new Date(m.latest).getTime() < 7 * 24 * 60 * 60 * 1000;
+  };
   // Bump a route's badge meta after posting so it reflects immediately.
   const bumpReportMeta = (route, createdAt, isTopLevel) => {
     setReportMeta((prev) => {
@@ -748,7 +755,7 @@ const Report = ({ activity, place, date, setLoading, loading, isMobile, hideNavb
       <div className="route-comment-box">
         <div className="route-comment-head">
           <span className="route-comment-title">💬 Add a comment</span>
-          {count > 0 && (
+          {count > 0 && hasRecentDiscussion(route) && (
             <button type="button" className="route-comment-viewall" onClick={() => openReports(route)}>
               {count} {count === 1 ? 'comment' : 'comments'} · view all
             </button>
