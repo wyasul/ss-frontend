@@ -39,6 +39,26 @@ const PAD_L = 26, PAD_R = 10, PAD_T = 12, PAD_B = 26;
 const PLOT_W = W - PAD_L - PAD_R;
 const PLOT_H = H - PAD_T - PAD_B;
 
+// Catmull-Rom → cubic bezier. Low tension so a real dip still reads, but the
+// hard zigzag between daily points is softened into a gentle curve.
+const smoothPath = (pts, tension = 0.16) => {
+  if (!pts.length) return "";
+  if (pts.length < 3) return "M" + pts.map((p) => `${p[0]},${p[1]}`).join(" L");
+  let d = `M${pts[0][0]},${pts[0][1]}`;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p0 = pts[i - 1] || pts[i];
+    const p1 = pts[i];
+    const p2 = pts[i + 1];
+    const p3 = pts[i + 2] || p2;
+    const c1x = p1[0] + (p2[0] - p0[0]) * tension;
+    const c1y = p1[1] + (p2[1] - p0[1]) * tension;
+    const c2x = p2[0] - (p3[0] - p1[0]) * tension;
+    const c2y = p2[1] - (p3[1] - p1[1]) * tension;
+    d += ` C${c1x.toFixed(2)},${c1y.toFixed(2)} ${c2x.toFixed(2)},${c2y.toFixed(2)} ${p2[0].toFixed(2)},${p2[1].toFixed(2)}`;
+  }
+  return d;
+};
+
 const StokeMeter = ({ activity, place, days = 7 }) => {
   const [data, setData] = useState(null);
   const [err, setErr] = useState(false);
@@ -120,35 +140,45 @@ const StokeMeter = ({ activity, place, days = 7 }) => {
               const bridge = (p.series || [])
                 .map((d, i) => (d.stoke == null ? null : [x(i), y(d.stoke)]))
                 .filter(Boolean);
+              // Point indices that actually have data (for endpoint dot on
+              // faded lines — we skip per-day dots there to cut clutter).
+              const pts = (p.series || [])
+                .map((d, i) => (d.stoke == null ? null : [i, d.stoke]))
+                .filter(Boolean);
+              const last = pts[pts.length - 1];
               return (
-                <g key={p.place} opacity={active || !place ? 1 : 0.7}>
+                <g key={p.place} opacity={active || !place ? 1 : 0.42}>
                   {bridge.length > 1 && (
-                    <polyline
-                      points={bridge.map((pt) => pt.join(",")).join(" ")}
+                    <path
+                      d={smoothPath(bridge)}
                       fill="none"
                       stroke={color}
-                      strokeWidth={active ? 1.6 : 1.1}
+                      strokeWidth={active ? 1.5 : 1.1}
                       strokeDasharray="2 4"
                       strokeLinecap="round"
-                      opacity="0.5"
+                      opacity="0.4"
                     />
                   )}
                   {segs.map((seg, si) => (
-                    <polyline
+                    <path
                       key={si}
-                      points={seg.map((pt) => pt.join(",")).join(" ")}
+                      d={smoothPath(seg)}
                       fill="none"
                       stroke={color}
-                      strokeWidth={active ? 2.6 : 1.8}
+                      strokeWidth={active ? 2.6 : 1.5}
                       strokeLinejoin="round"
                       strokeLinecap="round"
                     />
                   ))}
-                  {(p.series || []).map((d, i) =>
-                    d.stoke == null ? null : (
-                      <circle key={i} cx={x(i)} cy={y(d.stoke)} r={active ? 2.6 : 2} fill={color} />
-                    )
-                  )}
+                  {/* Dots: every day on the active line; just the endpoint on
+                      faded lines, so the upper band isn't a field of dots. */}
+                  {active
+                    ? pts.map(([i, v]) => (
+                        <circle key={i} cx={x(i)} cy={y(v)} r={2.6} fill={color} />
+                      ))
+                    : last && (
+                        <circle cx={x(last[0])} cy={y(last[1])} r={2.2} fill={color} />
+                      )}
                 </g>
               );
             })}
